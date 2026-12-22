@@ -57,19 +57,11 @@ const CAD_EXPLODE = {
 };
 
 const ROBOT_PHOTOS = {
-  0: { file: "static/images/robots/spot.webp?v=2", alt: "NeuROAM Spot with payload" },
-  1: { file: "static/images/robots/scout.webp?v=2", alt: "AgileX Scout Mini" },
-  2: { file: "static/images/robots/hunter.webp?v=2", alt: "NeuROAM Hunter SE with payload" },
-  3: { file: "static/images/robots/go2w.webp?v=2", alt: "NeuROAM Go2-W with payload" },
-  4: { file: "static/images/robots/go2.webp?v=2", alt: "Unitree Go2" },
-};
-
-const ROBOT_MODELS = {
-  0: "static/models/robots/spot.glb",
-  1: "static/models/robots/scout.glb",
-  2: "static/models/robots/hunter.glb",
-  3: "static/models/robots/go2w.glb",
-  4: "static/models/robots/go2.glb",
+  0: { file: "static/images/robots/spot.webp?v=3", w: 257, h: 555 },
+  1: { file: "static/images/robots/scout.webp?v=3", w: 436, h: 342 },
+  2: { file: "static/images/robots/hunter.webp?v=3", w: 436, h: 354 },
+  3: { file: "static/images/robots/go2w.webp?v=3", w: 361, h: 555 },
+  4: { file: "static/images/robots/go2.webp?v=3", w: 436, h: 412 },
 };
 
 const GT_COLOR = "#9a9a94";
@@ -111,99 +103,23 @@ function initTheme() {
   });
 }
 
-function mountFleetViewer(host, url) {
-  const scene = new THREE.Scene();
-  const syncBg = () => {
-    const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    scene.background = new THREE.Color(dark ? 0x1c1c1a : 0xf7f6f3);
-  };
-  syncBg();
-  window.addEventListener("neuroam-theme", syncBg);
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 20);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-  host.appendChild(renderer.domElement);
-  renderer.domElement.style.width = "100%";
-  renderer.domElement.style.height = "100%";
-  renderer.domElement.style.display = "block";
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.enablePan = false;
-  controls.autoRotate = true;
-  controls.autoRotateSpeed = 1.1;
-  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-  const key = new THREE.DirectionalLight(0xffffff, 1.05);
-  key.position.set(2, 3, 2);
-  scene.add(key);
-  const root = new THREE.Group();
-  scene.add(root);
-  let spinning = true;
-  controls.addEventListener("start", () => {
-    spinning = false;
-  });
-  controls.addEventListener("end", () => {
-    spinning = true;
-  });
-
-  new GLTFLoader().load(url, (gltf) => {
-    // CAD is Z-up. Stand it up in Three's Y-up frame.
-    const upright = new THREE.Group();
-    upright.rotation.x = -Math.PI / 2;
-    upright.add(gltf.scene);
-    root.add(upright);
-    upright.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(upright);
-    const center = box.getCenter(new THREE.Vector3());
-    upright.position.sub(center);
-    const size = Math.max(box.getSize(new THREE.Vector3()).length(), 0.2);
-    camera.near = size / 200;
-    camera.far = size * 20;
-    camera.position.set(size * 0.72, size * 0.38, size * 0.95);
-    controls.target.set(0, size * 0.02, 0);
-    controls.update();
-    camera.updateProjectionMatrix();
-  });
-
-  const resize = () => {
-    const w = Math.max(host.clientWidth, 1);
-    const h = Math.max(host.clientHeight, 1);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h, false);
-  };
-  resize();
-  window.addEventListener("resize", resize);
-  (function loop() {
-    requestAnimationFrame(loop);
-    controls.autoRotate = spinning;
-    controls.update();
-    renderer.render(scene, camera);
-  })();
-}
-
 function initFleet(platforms) {
   const grid = document.getElementById("robotGrid");
   if (!grid) return;
-  const fleet = platforms.platforms.map((p) => ({
-    id: p.id,
-    name: p.robot,
-    file: `${ROBOT_MODELS[p.id]}?v=7`,
-    detail: `${p.sequences} sequences · ${p.distance_km} km`,
-  }));
-  grid.innerHTML = fleet
-    .map(
-      (r) => `<figure class="fleet-card" style="--accent:${COLORS[r.id]}">
-        <div class="fleet-view" id="fleetView${r.id}"></div>
+  grid.innerHTML = platforms.platforms
+    .map((p) => {
+      const photo = ROBOT_PHOTOS[p.id];
+      return `<figure class="fleet-card" style="--accent:${COLORS[p.id]}">
+        <div class="fleet-photo">
+          <img src="${photo.file}" alt="P${p.id} ${p.robot} with the NeuROAM payload" width="${photo.w}" height="${photo.h}" loading="lazy" />
+        </div>
         <figcaption>
-          <b style="color:${COLORS[r.id]}">P${r.id} ${r.name}</b>
-          <span>${r.detail}</span>
+          <b style="color:${COLORS[p.id]}">P${p.id} ${p.robot}</b>
+          <span>${p.sequences} sequences · ${p.distance_km} km</span>
         </figcaption>
-      </figure>`
-    )
+      </figure>`;
+    })
     .join("");
-  for (const r of fleet) {
-    if (r.file) mountFleetViewer(document.getElementById(`fleetView${r.id}`), r.file);
-  }
 }
 
 function renderHero(meta, platforms) {
@@ -315,27 +231,6 @@ function renderPlatforms(platforms) {
       .map((s) => `<span><b>${s.name}</b> ${s.rate}</span>`)
       .join("");
   }
-}
-
-function initRobotGallery(platforms) {
-  const grid = document.getElementById("robotGrid");
-  if (!grid) return;
-  grid.innerHTML = platforms.platforms
-    .map((p) => {
-      const photo = ROBOT_PHOTOS[p.id];
-      const delay = (p.id * 1.7).toFixed(1);
-      return `<article class="robot-card" style="--accent:${p.color}; --kb-delay:${delay}s">
-        <div class="rv">
-          <img class="robot-photo" src="${photo.file}" alt="${photo.alt}" loading="lazy" width="1000" height="750" />
-          <span class="rv-glow" aria-hidden="true"></span>
-        </div>
-        <div class="meta">
-          <strong style="color:${p.color}">P${p.id} ${p.robot}</strong>
-          <span>${p.sequences} sequences · ${p.distance_km} km</span>
-        </div>
-      </article>`;
-    })
-    .join("");
 }
 
 function interpolatePose(points, t) {
