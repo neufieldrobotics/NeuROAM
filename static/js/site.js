@@ -983,6 +983,12 @@ function initCAD() {
   })();
 }
 
+// World size of a drawn point: a little over the map's 0.3 m voxel, so surfaces close up when near.
+const CLOUD_POINT_M = 0.4;
+// Smallest and largest point on screen, in CSS pixels: far away the map stays visible, up close points stay points.
+const CLOUD_MIN_PX = 1.5;
+const CLOUD_MAX_PX = 9;
+
 async function initCloud() {
   const host = document.getElementById("cloudView");
   const status = document.getElementById("cloudStatus");
@@ -992,14 +998,16 @@ async function initCloud() {
   const syncBg = () => {
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
     scene.background = new THREE.Color(dark ? 0x141413 : 0xf4f3ef);
-    scene.fog = new THREE.Fog(scene.background, 80, 420);
+    dirty = true;
   };
+  let dirty = true;
   syncBg();
   window.addEventListener("neuroam-theme", syncBg);
 
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.2, 2000);
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 4000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  const dpr = Math.min(devicePixelRatio, 1.5);
+  renderer.setPixelRatio(dpr);
   host.appendChild(renderer.domElement);
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
@@ -1008,6 +1016,54 @@ async function initCloud() {
   controls.enableDamping = true;
   controls.rotateSpeed = 0.55;
   controls.zoomSpeed = 0.8;
+  controls.zoomToCursor = true;
+  controls.maxPolarAngle = Math.PI / 2 - 0.03; // stay above the ground
+  controls.addEventListener("change", () => {
+    dirty = true;
+  });
+
+  // Points are drawn as small shaded spheres (as with PyVista's render_points_as_spheres): each sprite is lit as
+  // a ball from the upper left, which gives the map its depth without outlines. Colour is height (viridis).
+  const pointMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uSize: { value: CLOUD_POINT_M },
+      uScale: { value: 1 },
+      uMinPx: { value: CLOUD_MIN_PX * dpr },
+      uMaxPx: { value: CLOUD_MAX_PX * dpr },
+      uZ: { value: new THREE.Vector2(0, 1) },
+    },
+    vertexShader: `
+      uniform float uSize, uScale, uMinPx, uMaxPx;
+      uniform vec2 uZ;
+      varying vec3 vColor;
+      vec3 viridis(float t) {
+        const vec3 c0 = vec3(0.2777, 0.0054, 0.3341), c1 = vec3(0.1050, 1.4046, 1.3846),
+          c2 = vec3(-0.3309, 0.2148, 0.0951), c3 = vec3(-4.6342, -5.7991, -19.3324),
+          c4 = vec3(6.2283, 14.1799, 56.6906), c5 = vec3(4.7764, -13.7451, -65.3530),
+          c6 = vec3(-5.4355, 4.6459, 26.3124);
+        return c0 + t * (c1 + t * (c2 + t * (c3 + t * (c4 + t * (c5 + t * c6)))));
+      }
+      void main() {
+        float t = clamp((position.z - uZ.x) / (uZ.y - uZ.x), 0.0, 1.0);
+        vColor = viridis(0.15 + 0.85 * t);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(uSize * uScale / -mv.z, uMinPx, uMaxPx);
+      }`,
+    fragmentShader: `
+      varying vec3 vColor;
+      void main() {
+        vec2 p = gl_PointCoord * 2.0 - 1.0;
+        p.y = -p.y;
+        float r2 = dot(p, p);
+        if (r2 > 1.0) discard;
+        vec3 n = vec3(p, sqrt(1.0 - r2));
+        vec3 l = normalize(vec3(-0.35, 0.55, 0.75));
+        float diffuse = max(dot(n, l), 0.0);
+        float specular = pow(max(dot(reflect(-l, n), vec3(0.0, 0.0, 1.0)), 0.0), 20.0);
+        gl_FragColor = vec4(vColor * (0.32 + 0.68 * diffuse) + 0.18 * specular, 1.0);
+      }`,
+  });
 
   function resize() {
     const w = Math.max(host.clientWidth, 1);
@@ -1015,66 +1071,71 @@ async function initCloud() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    pointMat.uniforms.uScale.value = (h * dpr) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    dirty = true;
   }
   resize();
   window.addEventListener("resize", resize);
   (function loop() {
     requestAnimationFrame(loop);
-    controls.update();
+    if (!controls.update() && !dirty) return;
+    dirty = false;
     renderer.render(scene, camera);
   })();
 
   try {
-    const meta = await loadJSON("static/cloud/campus_meta.json");
+    const meta = await loadJSON("static/cloud/campus_meta.json?v=2");
     if (status) status.textContent = `Loading ${meta.count.toLocaleString()} points…`;
-    const [xyzBuf, rgbBuf] = await Promise.all([
-      fetch("static/cloud/campus_xyz.bin").then((r) => {
-        if (!r.ok) throw new Error("xyz");
-        return r.arrayBuffer();
-      }),
-      fetch("static/cloud/campus_rgb.bin").then((r) => {
-        if (!r.ok) throw new Error("rgb");
-        return r.arrayBuffer();
-      }),
-    ]);
-    const xyz = new Float32Array(xyzBuf);
-    const rgb = new Uint8Array(rgbBuf);
-    // Source map is Z-up. Three.js is Y-up.
-    for (let i = 0; i < xyz.length; i += 3) {
-      const y = xyz[i + 1];
-      xyz[i + 1] = xyz[i + 2];
-      xyz[i + 2] = -y;
-    }
-    const colors = new Float32Array(rgb.length);
-    for (let i = 0; i < rgb.length; i++) colors[i] = rgb[i] / 255;
-
+    const res = await fetch("static/cloud/campus_xyz_u16.bin?v=2");
+    if (!res.ok) throw new Error("campus_xyz_u16.bin");
+    const q = new Uint16Array(await res.arrayBuffer());
+    // Positions stay quantized on the GPU: the shader reads them in map coordinates through the object's
+    // scale and offset, which also turn the Z-up map into Three.js's Y-up frame.
+    const lo = new THREE.Vector3(...meta.bbox_min);
+    const range = new THREE.Vector3(...meta.bbox_max).sub(lo);
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(xyz, 3));
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    geo.computeBoundingBox();
-    geo.computeBoundingSphere();
-    const mat = new THREE.PointsMaterial({
-      size: 2.1,
-      vertexColors: true,
-      sizeAttenuation: false,
-    });
-    scene.add(new THREE.Points(geo, mat));
+    geo.setAttribute("position", new THREE.BufferAttribute(q, 3, true));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.5, 0.5), 0.9);
+    const points = new THREE.Points(geo, pointMat);
+    points.frustumCulled = false;
+    points.scale.copy(range);
+    points.position.copy(lo);
+    pointMat.uniforms.uZ.value.set((meta.z_color[0] - lo.z) / range.z, (meta.z_color[1] - lo.z) / range.z);
+    const mapFrame = new THREE.Group();
+    mapFrame.rotation.x = -Math.PI / 2;
+    mapFrame.add(points);
+    scene.add(mapFrame);
 
-    const box = geo.boundingBox;
-    const center = box.getCenter(new THREE.Vector3());
-    const span = box.getSize(new THREE.Vector3()).length();
-    camera.near = Math.max(0.2, span / 5000);
-    camera.far = span * 4;
-    camera.position.set(center.x + span * 0.22, center.y + span * 0.28, center.z + span * 0.38);
-    controls.target.copy(center);
-    controls.update();
+    const toView = (v) => new THREE.Vector3(v[0], v[2], -v[1]);
+    const center = toView(meta.mean);
+    const span = meta.view_span;
+    camera.near = 0.5;
+    camera.far = span * 6;
     camera.updateProjectionMatrix();
-    scene.fog = new THREE.Fog(scene.background, span * 0.45, span * 1.25);
+    controls.minDistance = 15;
+    controls.maxDistance = span * 1.2;
+    // Home view: the whole campus from the south-east, 40 degrees above the horizon.
+    const az = THREE.MathUtils.degToRad(30);
+    const el = THREE.MathUtils.degToRad(40);
+    const dist = span * 0.72;
+    const home = new THREE.Vector3(
+      center.x + dist * Math.cos(el) * Math.sin(az),
+      center.y + dist * Math.sin(el),
+      center.z + dist * Math.cos(el) * Math.cos(az)
+    );
+    const resetView = () => {
+      camera.position.copy(home);
+      controls.target.copy(center);
+      controls.update();
+      dirty = true;
+    };
+    resetView();
+    document.getElementById("cloudReset")?.addEventListener("click", resetView);
 
     const millions = (meta.source_points / 1e6).toFixed(0);
     const note = document.getElementById("cloudNote");
     if (note) {
-      note.textContent = `${meta.count.toLocaleString()} points on screen, voxel ${meta.voxel_m} m, from ${millions} million in the reference map. Height is colour.`;
+      note.textContent = `${meta.count.toLocaleString()} points at ${meta.voxel_m} m from the ${millions} million of the reference map, outliers removed. Colour is height. Drag to orbit, right-drag to pan, scroll to zoom.`;
     }
     if (status) status.hidden = true;
   } catch (err) {

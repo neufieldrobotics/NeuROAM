@@ -1533,6 +1533,19 @@ tr:last-child td {
   width: 100%;
 }
 
+.cloud-reset {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  padding: 0.15rem 0.5rem;
+  cursor: pointer;
+}
+
 .cloud-status {
   position: absolute;
   left: 0.9rem;
