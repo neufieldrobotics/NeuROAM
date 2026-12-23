@@ -1427,10 +1427,16 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   width: 100%;
 }
 
-.cloud-reset {
+.cloud-tools {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.cloud-reset,
+.cloud-switch {
   font: inherit;
   font-size: 0.75rem;
   color: var(--ink);
@@ -1438,6 +1444,53 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   border: 1px solid var(--rule);
   padding: 0.15rem 0.5rem;
   cursor: pointer;
+}
+
+.cloud-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cloud-switch[hidden] {
+  display: none;
+}
+
+/* a small switch: track with a knob, knob to the right and filled when on */
+.cloud-switch i {
+  position: relative;
+  width: 1.6em;
+  height: 0.9em;
+  border-radius: 0.45em;
+  background: var(--rule);
+  transition: background-color 0.15s ease;
+}
+
+.cloud-switch i::after {
+  content: "";
+  position: absolute;
+  top: 0.1em;
+  left: 0.1em;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: transform 0.15s ease;
+}
+
+.cloud-switch[aria-checked="true"] i {
+  background: var(--ink);
+}
+
+.cloud-switch[aria-checked="true"] i::after {
+  transform: translateX(0.7em);
+}
+
+.cloud-switch:focus-visible,
+.cloud-reset:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .cloud-status {
@@ -1520,6 +1573,32 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   right: 0;
 }
 
+.cloud-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.7rem;
+  max-width: 160px;
+  margin-top: 0.35rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--rule);
+}
+
+.cloud-key[hidden] {
+  display: none;
+}
+
+.cloud-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+.cloud-key i {
+  width: 0.9em;
+  height: 3px;
+}
+
 @media (max-width: 720px) {
   #cloudView {
     height: 420px;
@@ -1593,7 +1672,32 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   line-height: 1.6;
 }
 
-/* Overview: one card per robot */
+/* Overview: dataset totals, then one card per robot */
+.ov-totals {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.ov-totals div {
+  border-top: 2px solid var(--ink);
+  padding-top: 0.55rem;
+}
+
+.ov-totals b {
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-totals span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .ov-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1626,13 +1730,6 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   max-height: 100%;
 }
 
-.ov-card figcaption {
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.6rem 0.75rem 0.7rem;
-  font-size: 0.88rem;
-}
-
 .ov-name {
   color: var(--ink);
 }
@@ -1642,12 +1739,244 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   font-weight: 600;
 }
 
-.ov-figs {
+/* The cards are buttons that open the platform table below them */
+.ov-pick .ov-card {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+@media (hover: hover) {
+  .ov-pick .ov-card:hover {
+    border-color: var(--accent);
+  }
+
+  .ov-table tbody tr:hover {
+    background: var(--panel-2);
+  }
+}
+
+.ov-pick .ov-card:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.ov-pick .ov-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ov-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem 0.7rem;
+  font-size: 0.88rem;
+}
+
+.ov-chev {
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: -0.2rem 0.15rem 0 0;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.2s ease, margin 0.2s ease;
+}
+
+.ov-pick .ov-card.on .ov-chev {
+  margin-top: 0.2rem;
+  transform: rotate(225deg);
+  border-color: var(--accent);
+}
+
+.ov-drop {
+  position: relative;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s ease;
+}
+
+.ov-drop.open {
+  grid-template-rows: 1fr;
+}
+
+.ov-drop-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ov-drop-body {
+  position: relative;
+  padding-top: 0.75rem;
+}
+
+/* notch under the selected card */
+.ov-drop-body::before {
+  content: "";
+  position: absolute;
+  top: calc(0.75rem - 7px);
+  left: calc(var(--notch-x, 50%) - 7px);
+  width: 14px;
+  height: 14px;
+  background: var(--panel-2);
+  border-left: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
+  transform: translateY(1px) rotate(45deg);
+  transition: left 0.25s ease;
+  z-index: 1;
+}
+
+.ov-table th,
+.ov-table td {
+  white-space: nowrap;
+}
+
+.ov-table tbody td {
+  vertical-align: middle;
+}
+
+/* each robot's own map, on white in both themes like the robot photos; opens larger on click */
+.ov-table .ov-map-col {
+  width: 1%;
+}
+
+.ov-table td.ov-map-col {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+}
+
+.ov-map {
+  display: block;
+  padding: 0.25rem;
+  border: 1px solid var(--rule);
+  background: #ffffff;
+  cursor: zoom-in;
+}
+
+.ov-map img {
+  display: block;
+  width: auto;
+  max-width: none;
+  height: 96px;
+}
+
+.ov-map:hover {
+  border-color: var(--accent);
+}
+
+.ov-map:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.ov-inline {
+  display: none;
+}
+
+/* Phones: two columns, the robot with its locomotion and figures as plain lines, and its map */
+@media (max-width: 560px) {
+  .ov-table .ov-loc,
+  .ov-table .num {
+    display: none;
+  }
+
+  .ov-table td.ov-table-name,
+  .ov-table tfoot td:first-child {
+    white-space: normal;
+  }
+
+  .ov-inline {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--ink2);
+  }
+
+  .ov-map img {
+    height: 72px;
+  }
+}
+
+.map-dialog img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 80vh;
+  object-fit: contain;
+  background: #ffffff;
+}
+
+.ov-table th.num,
+.ov-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-table tbody tr {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.ov-table tbody tr.on {
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+}
+
+.ov-table tbody td:first-child {
+  box-shadow: inset 3px 0 0 transparent;
+  transition: box-shadow 0.2s ease;
+}
+
+.ov-table tbody tr.on td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.ov-table-name b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ov-table tfoot td {
+  border-top: 1px solid var(--ink2);
+  border-bottom: none;
   color: var(--ink2);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .ov-drop,
+  .ov-drop-body::before,
+  .ov-chev,
+  .ov-table tbody tr,
+  .ov-table tbody td:first-child {
+    transition: none;
+  }
+}
+
 @media (max-width: 960px) {
+  .ov-totals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .ov-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* the cards wrap onto several rows, so a notch would point at the wrong one */
+  .ov-drop-body::before {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .ov-totals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

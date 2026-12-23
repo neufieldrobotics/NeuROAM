@@ -194,25 +194,143 @@ function initHeroParallax() {
   onScroll();
 }
 
-// Overview cards: each robot's photo, name and figures, the figures as one plain line.
+// Overview: the dataset totals, then one card per robot (suggested by Zihao). Clicking a card opens the platform
+// table below the cards with that robot's row highlighted; each row carries the robot's own map from the paper's
+// Fig. 1, which opens larger on click.
+const LOCOMOTION = { 0: "Legged", 1: "Wheeled", 2: "Wheeled", 3: "Wheel-legged", 4: "Legged" };
+// tools/build_robot_maps.py: <slug>.webp for the table, <slug>_large.webp for the larger view
+const ROBOT_MAPS = {
+  0: { slug: "spot", w: 360, h: 267 },
+  1: { slug: "scout", w: 360, h: 294 },
+  2: { slug: "hunter", w: 360, h: 285 },
+  3: { slug: "go2w", w: 360, h: 303 },
+  4: { slug: "go2", w: 360, h: 259 },
+};
+const ROBOT_MAP_DIR = "static/images/robots/maps/";
+const ROBOT_MAP_V = "?v=1";
+
 function renderOverview(platforms) {
+  const totalsHost = document.getElementById("ovTotals");
+  if (totalsHost) {
+    const T = platforms.totals;
+    totalsHost.innerHTML = [
+      [T.sequences, "sequences"],
+      [`${T.hours} h`, "duration"],
+      [`${T.km} km`, "distance"],
+      [T.floors, "floors"],
+      [T.elevators, "elevator rides"],
+    ]
+      .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`)
+      .join("");
+  }
   const host = document.getElementById("overviewBody");
   if (!host) return;
-  host.className = "ov-cards";
-  host.innerHTML = platforms.platforms
-    .map((p) => {
-      const photo = ROBOT_PHOTOS[p.id];
-      return `<figure class="ov-card" style="--accent:${COLORS[p.id]}">
-        <div class="ov-photo">
-          <img src="${photo.file}" alt="P${p.id} ${p.robot} with the NeuROAM payload" width="${photo.w}" height="${photo.h}" loading="lazy">
+  const P = platforms.platforms;
+  const T = platforms.totals;
+  const minutes = P.reduce((a, p) => a + p.duration_min, 0);
+  const photo = (p) => {
+    const ph = ROBOT_PHOTOS[p.id];
+    return `<img src="${ph.file}" alt="P${p.id} ${p.robot} with the NeuROAM payload" width="${ph.w}" height="${ph.h}" loading="lazy">`;
+  };
+  const map = (p) => {
+    const m = ROBOT_MAPS[p.id];
+    return `<button type="button" class="ov-map" data-pid="${p.id}" aria-label="Enlarge the map of P${p.id} ${p.robot}">
+      <img src="${ROBOT_MAP_DIR}${m.slug}.webp${ROBOT_MAP_V}" alt="Point cloud map of P${p.id} ${p.robot}" width="${m.w}" height="${m.h}" loading="lazy">
+    </button>`;
+  };
+  host.className = "ov-pick";
+  host.innerHTML = `
+    <div class="ov-cards">${P.map(
+      (p) => `<button type="button" class="ov-card" data-pid="${p.id}" aria-expanded="false" aria-controls="ovDrop" style="--accent:${COLORS[p.id]}">
+        <span class="ov-photo">${photo(p)}</span>
+        <span class="ov-cap"><span class="ov-name"><b>P${p.id}</b> ${p.robot}</span><i class="ov-chev" aria-hidden="true"></i></span>
+      </button>`
+    ).join("")}</div>
+    <div class="ov-drop" id="ovDrop" inert>
+      <div class="ov-drop-clip">
+        <div class="ov-drop-body">
+          <div class="table-wrap">
+            <table class="ov-table">
+              <thead><tr><th>Robot</th><th class="ov-loc">Locomotion</th><th class="num">Sequences</th><th class="num">Duration</th><th class="num">Distance</th><th class="ov-map-col">Map</th></tr></thead>
+              <tbody>${P.map(
+                (p) => `<tr data-pid="${p.id}" style="--accent:${COLORS[p.id]}">
+                  <td class="ov-table-name"><b>P${p.id}</b> ${p.robot}<span class="ov-inline">${LOCOMOTION[p.id]}<br>${p.sequences}&nbsp;sequences, ${Math.round(p.duration_min)}&nbsp;min, ${p.distance_km.toFixed(2)}&nbsp;km</span></td>
+                  <td class="ov-loc">${LOCOMOTION[p.id]}</td>
+                  <td class="num">${p.sequences}</td>
+                  <td class="num">${Math.round(p.duration_min)}&nbsp;min</td>
+                  <td class="num">${p.distance_km.toFixed(2)}&nbsp;km</td>
+                  <td class="ov-map-col">${map(p)}</td>
+                </tr>`
+              ).join("")}</tbody>
+              <tfoot><tr><td>Total<span class="ov-inline">${T.sequences}&nbsp;sequences, ${Math.round(minutes)}&nbsp;min, ${T.km}&nbsp;km</span></td><td class="ov-loc"></td><td class="num">${T.sequences}</td><td class="num">${Math.round(minutes)}&nbsp;min</td><td class="num">${T.km}&nbsp;km</td><td></td></tr></tfoot>
+            </table>
+          </div>
         </div>
-        <figcaption>
-          <span class="ov-name"><b>P${p.id}</b> ${p.robot}</span>
-          <span class="ov-figs">${p.sequences}&nbsp;sequences, ${Math.round(p.duration_min)}&nbsp;min, ${p.distance_km}&nbsp;km</span>
-        </figcaption>
-      </figure>`;
-    })
-    .join("");
+      </div>
+    </div>`;
+
+  const cards = [...host.querySelectorAll(".ov-card")];
+  const rows = [...host.querySelectorAll("tbody tr")];
+  const drop = host.querySelector(".ov-drop");
+  let selected = null;
+
+  // The notch on top of the table points at the selected card.
+  const placeNotch = () => {
+    if (selected === null) return;
+    const c = cards[selected].getBoundingClientRect();
+    const x = c.left + c.width / 2 - drop.getBoundingClientRect().left;
+    drop.style.setProperty("--notch-x", `${x.toFixed(1)}px`);
+  };
+
+  const select = (pid) => {
+    const opening = selected === null;
+    selected = pid;
+    drop.classList.toggle("open", pid !== null);
+    drop.inert = pid === null;
+    cards.forEach((c, i) => {
+      c.classList.toggle("on", i === pid);
+      c.setAttribute("aria-expanded", String(i === pid));
+    });
+    rows.forEach((r, i) => r.classList.toggle("on", i === pid));
+    placeNotch();
+    // Bring the table into view once it has opened, if it ended up below the fold.
+    if (pid !== null && opening) {
+      setTimeout(() => drop.scrollIntoView({ block: "nearest", behavior: "smooth" }), 320);
+    }
+  };
+
+  cards.forEach((c, i) => c.addEventListener("click", () => select(selected === i ? null : i)));
+  rows.forEach((r, i) => r.addEventListener("click", () => select(i)));
+  host.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && selected !== null) {
+      cards[selected].focus();
+      select(null);
+    }
+  });
+  window.addEventListener("resize", placeNotch, { passive: true });
+
+  // A map opens larger in a dialog.
+  const dialog = document.getElementById("mapDialog");
+  if (dialog?.showModal) {
+    const dImg = dialog.querySelector("img");
+    const dCaption = dialog.querySelector(".clip-caption");
+    host.querySelectorAll(".ov-map").forEach((b) =>
+      b.addEventListener("click", () => {
+        const p = P[Number(b.dataset.pid)];
+        const m = ROBOT_MAPS[p.id];
+        dImg.src = `${ROBOT_MAP_DIR}${m.slug}_large.webp${ROBOT_MAP_V}`;
+        dImg.alt = `Point cloud map of P${p.id} ${p.robot}`;
+        dImg.style.aspectRatio = `${m.w} / ${m.h}`;
+        dCaption.innerHTML = `<b style="color:${COLORS[p.id]}">P${p.id}</b> ${p.robot}, point cloud map`;
+        dialog.showModal();
+      })
+    );
+    dialog.addEventListener("close", () => dImg.removeAttribute("src"));
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+    document.getElementById("mapClose")?.addEventListener("click", () => dialog.close());
+  }
 }
 
 function interpolatePose(points, t) {
@@ -1232,15 +1350,19 @@ function initCloudLegend([lo, hi]) {
   legend.hidden = false;
 }
 
-async function initCloud() {
+async function initCloud(traj3d) {
   const host = document.getElementById("cloudView");
   const status = document.getElementById("cloudStatus");
   if (!host) return;
 
   const scene = new THREE.Scene();
+  // Halo behind each trajectory: white on the light page, the background colour on the dark one.
+  const haloMats = [];
+  const haloColor = () => (document.documentElement.getAttribute("data-theme") === "dark" ? 0x141413 : 0xffffff);
   const syncBg = () => {
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
     scene.background = new THREE.Color(dark ? 0x141413 : 0xf4f3ef);
+    for (const m of haloMats) m.color.set(haloColor());
     dirty = true;
   };
   let dirty = true;
@@ -1315,8 +1437,10 @@ async function initCloud() {
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
     pointMat.uniforms.uScale.value = (h * dpr) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    for (const m of lineMats) m.resolution.set(w, h);
     dirty = true;
   }
+  const lineMats = [];
   resize();
   window.addEventListener("resize", resize);
   (function loop() {
@@ -1325,6 +1449,76 @@ async function initCloud() {
     dirty = false;
     renderer.render(scene, camera);
   })();
+
+  // Ground truth on the map. The poses are in the map's own frame, so they go in the same group as the points
+  // and are levelled with them. Each path is drawn three times: a halo and the robot's colour, both hidden
+  // behind nearer points, then the colour faintly on top of everything, so paths inside buildings still show.
+  function addCloudTrajectories(traj, mapFrame) {
+    const group = new THREE.Group();
+    const stroke = (flat, color, width, opacity, order, onTop) => {
+      const geo = new LineGeometry();
+      geo.setPositions(flat);
+      const mat = new LineMaterial({
+        color,
+        linewidth: width,
+        transparent: true,
+        opacity,
+        depthTest: !onTop,
+        depthWrite: false,
+        worldUnits: false,
+      });
+      mat.resolution.set(Math.max(host.clientWidth, 1), Math.max(host.clientHeight, 1));
+      lineMats.push(mat);
+      if (order === 1) haloMats.push(mat);
+      const line = new Line2(geo, mat);
+      line.computeLineDistances();
+      line.renderOrder = order;
+      line.frustumCulled = false;
+      group.add(line);
+    };
+    for (const [pid, payload] of Object.entries(traj.payloads)) {
+      const runs = [];
+      let run = [];
+      let prevT = null;
+      for (const p of payload.points) {
+        if (prevT != null && p[0] - prevT > TRAIL_GAP_S && run.length) {
+          runs.push(run);
+          run = [];
+        }
+        run.push(p[1], p[2], p[3]);
+        prevT = p[0];
+      }
+      if (run.length) runs.push(run);
+      const color = COLORS[pid];
+      for (const flat of runs) {
+        if (flat.length < 6) continue;
+        stroke(flat, haloColor(), 5, 0.85, 1, false);
+        stroke(flat, color, 2.4, 1, 2, false);
+        stroke(flat, color, 1.6, 0.3, 3, true);
+      }
+    }
+    mapFrame.add(group);
+
+    const key = document.getElementById("cloudKey");
+    if (key) {
+      key.innerHTML = Object.entries(traj.payloads)
+        .map(([pid, p]) => `<span><i style="background:${COLORS[pid]}"></i>P${pid} ${p.robot}</span>`)
+        .join("");
+      key.hidden = false;
+    }
+    const toggle = document.getElementById("cloudTraj");
+    if (toggle) {
+      toggle.hidden = false;
+      toggle.addEventListener("click", () => {
+        const on = toggle.getAttribute("aria-checked") !== "true";
+        toggle.setAttribute("aria-checked", String(on));
+        group.visible = on;
+        if (key) key.hidden = !on;
+        dirty = true;
+      });
+    }
+    dirty = true;
+  }
 
   try {
     const meta = await loadJSON("static/cloud/campus_meta.json?v=3");
@@ -1360,6 +1554,7 @@ async function initCloud() {
     level.updateMatrixWorld(true);
     pointMat.uniforms.uH.value.set(...meta.height_color);
     initCloudLegend(meta.height_color);
+    if (traj3d) addCloudTrajectories(traj3d, mapFrame);
 
     const center = level.localToWorld(toView(meta.mean));
     const span = meta.view_span;
@@ -2053,7 +2248,7 @@ async function main() {
     ["overview", () => renderOverview(platforms)],
     ["playback", () => initPlayback(traj, sequences, comm)],
     ["map3d", () => initMap3D(traj3d, cloudMeta.ground_plane, north)],
-    ["cloud", () => initCloud()],
+    ["cloud", () => initCloud(traj3d)],
     ["revisits", () => initRevisits(revisits, traj3d, cloudMeta.ground_plane, north)],
     ["cad", () => initCAD()],
     ["scenes", () => initScenes(sceneClips, hardClips)],

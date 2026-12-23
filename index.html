@@ -12,7 +12,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="static/css/site.css?v=20261223v">
+  <link rel="stylesheet" href="static/css/site.css?v=20261223x">
 </head>
 <body>
   <header class="site-header">
@@ -86,9 +86,17 @@
         <div class="section-head">
           <h2>Overview</h2>
         </div>
-        <p class="section-text">NeuROAM comprises 67 sequences spanning 3.95&nbsp;h and 12.7&nbsp;km across 14 floors of two buildings and outdoor routes, including 28 elevator rides. All five robots carry the same payload with a stereo camera (20&nbsp;Hz), a LiDAR (10&nbsp;Hz), an IMU (200&nbsp;Hz), a GNSS receiver (1&nbsp;Hz) and a mesh radio (0.2&nbsp;Hz).</p>
+        <div class="ov-totals" id="ovTotals"></div>
+        <p class="section-text">All five robots carry the same payload with a stereo camera (20&nbsp;Hz), a LiDAR (10&nbsp;Hz), an IMU (200&nbsp;Hz), a GNSS receiver (1&nbsp;Hz) and a mesh radio (0.2&nbsp;Hz).</p>
         <div id="overviewBody"></div>
       </div>
+      <dialog class="clip-dialog map-dialog" id="mapDialog" aria-label="Robot map">
+        <img alt="">
+        <div class="clip-foot">
+          <p class="clip-caption"></p>
+          <button type="button" class="clip-close" id="mapClose">Close</button>
+        </div>
+      </dialog>
     </section>
 
     <section id="playback">
@@ -105,9 +113,9 @@
             <label>Speed
               <select id="speedSelect" aria-label="Playback speed">
                 <option value="1">1×</option>
-                <option value="5" selected>5×</option>
+                <option value="5">5×</option>
                 <option value="20">20×</option>
-                <option value="60">60×</option>
+                <option value="60" selected>60×</option>
               </select>
             </label>
           </div>
@@ -144,11 +152,15 @@
         </div>
         <div class="cloud-shell">
           <div id="cloudView" aria-label="Interactive campus point cloud"></div>
-          <button type="button" class="cloud-reset" id="cloudReset">Reset</button>
+          <div class="cloud-tools">
+            <button type="button" class="cloud-switch" id="cloudTraj" role="switch" aria-checked="true" hidden><i aria-hidden="true"></i>Ground-truth trajectories</button>
+            <button type="button" class="cloud-reset" id="cloudReset">Reset</button>
+          </div>
           <div class="cloud-legend" id="cloudLegend" hidden>
             <span class="cloud-legend-title">Height above ground</span>
             <div class="cloud-legend-bar"></div>
             <div class="cloud-legend-ticks"></div>
+            <div class="cloud-key" id="cloudKey" hidden></div>
           </div>
           <div class="cloud-status" id="cloudStatus">Loading map…</div>
         </div>
@@ -274,6 +286,6 @@
     }
   }
   </script>
-  <script type="module" src="static/js/site.js?v=20261223v"></script>
+  <script type="module" src="static/js/site.js?v=20261223x"></script>
 </body>
 </html>
