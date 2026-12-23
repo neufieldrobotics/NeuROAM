@@ -12,7 +12,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="static/css/site.css?v=20261223l">
+  <link rel="stylesheet" href="static/css/site.css?v=20261223s">
 </head>
 <body>
   <header class="site-header">
@@ -22,6 +22,7 @@
         <a href="#overview">Overview</a>
         <a href="#playback">Playback</a>
         <a href="#cloud">Map</a>
+        <a href="#revisits">Revisits</a>
         <a href="#payload">Payload</a>
         <a href="#scenes">Scenes</a>
         <a href="#data">Data</a>
@@ -85,7 +86,7 @@
         <div class="section-head">
           <h2>Overview</h2>
         </div>
-        <p class="ov-text">NeuROAM comprises 67 sequences spanning 3.95&nbsp;h and 12.7&nbsp;km across 14 floors of two buildings and outdoor routes, including 28 elevator rides. All five robots carry the same payload with a stereo camera (20&nbsp;Hz), a LiDAR (10&nbsp;Hz), an IMU (200&nbsp;Hz), a GNSS receiver (1&nbsp;Hz) and a mesh radio (0.2&nbsp;Hz).</p>
+        <p class="section-text">NeuROAM comprises 67 sequences spanning 3.95&nbsp;h and 12.7&nbsp;km across 14 floors of two buildings and outdoor routes, including 28 elevator rides. All five robots carry the same payload with a stereo camera (20&nbsp;Hz), a LiDAR (10&nbsp;Hz), an IMU (200&nbsp;Hz), a GNSS receiver (1&nbsp;Hz) and a mesh radio (0.2&nbsp;Hz).</p>
         <div id="overviewBody"></div>
       </div>
     </section>
@@ -154,6 +155,33 @@
       </div>
     </section>
 
+    <section id="revisits">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Ground-truth revisits</h2>
+        </div>
+        <p class="section-text">A revisit is a continuous stretch of a robot's trajectory that passes within 5&nbsp;m horizontally and 1.5&nbsp;m vertically of an earlier part of a trajectory. If the earlier part belongs to the same robot, the revisit is intra-robot, and the two stretches must be more than 10&nbsp;m apart along the trajectory. Otherwise it is inter-robot. Each candidate was verified manually using camera images and ground-truth-aligned LiDAR scans from both traversals, which leaves 143 intra-robot and 103 inter-robot revisits. Re-registering the scans of the two traversals at each revisit with GICP gives a median correction of 1.0&nbsp;cm horizontally and 0.07&deg; in rotation.</p>
+        <div class="revisit-shell">
+          <div class="revisit-view">
+            <div class="map-pane-label">
+              <span>Ground truth and revisits, 3D</span>
+              <button type="button" id="revisitReset">Reset</button>
+            </div>
+            <div id="revisit3d" aria-label="3D view of the ground-truth revisits"></div>
+          </div>
+          <aside class="revisit-side">
+            <div class="revisit-matrix" id="revisitMatrix"></div>
+            <div class="revisit-legend">
+              <span><i class="rv-dot rv-intra"></i>Intra-robot, in the robot's colour</span>
+              <span><i class="rv-dot rv-inter"></i>Inter-robot</span>
+            </div>
+            <div class="revisit-info" id="revisitInfo" aria-live="polite"></div>
+          </aside>
+        </div>
+        <p class="note">Each dot marks a revisit at the middle of its later pass. Click a dot to draw both passes, or a cell of the table to show the revisits of one robot or one pair of robots. Heights are exaggerated 1.5&times;.</p>
+      </div>
+    </section>
+
     <section id="payload">
       <div class="wrap">
         <div class="section-head">
@@ -187,14 +215,16 @@
         <div class="scene-grid" id="sceneGrid"></div>
 
         <h3 class="subhead">Hard cases</h3>
-        <div class="hard-cases" id="hardCases">
-          <div class="hard-nav" id="hardNav" role="tablist" aria-label="Hard cases"></div>
-          <figure class="hard-stage">
-            <video id="hardVideo" muted playsinline loop preload="none"></video>
-            <figcaption id="hardCaption"></figcaption>
-          </figure>
-        </div>
+        <div class="scene-grid hard-grid" id="hardGrid"></div>
+        <p class="note">Click a clip to play it larger.</p>
       </div>
+      <dialog class="clip-dialog" id="clipDialog" aria-label="Clip">
+        <video muted playsinline loop controls></video>
+        <div class="clip-foot">
+          <p class="clip-caption"></p>
+          <button type="button" class="clip-close" id="clipClose">Close</button>
+        </div>
+      </dialog>
     </section>
 
     <section id="data">
@@ -244,6 +274,6 @@
     }
   }
   </script>
-  <script type="module" src="static/js/site.js?v=20261223m"></script>
+  <script type="module" src="static/js/site.js?v=20261223s"></script>
 </body>
 </html>

@@ -1517,96 +1517,454 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
 // Robot names as in the paper: "P0 (Spot)" ... "P4 (Go2)".
 const ROBOT_LABEL = (c) => `P${c.payload} (${c.robot})`;
 
-// Scenes in motion: a grid of short clips, each one continuous shot that loops on its own. A clip loads and plays
-// only while it is on screen; with reduced motion it waits for the play button.
+// Scenes in motion and hard cases: grids of short clips, each one continuous shot that loops on its own. A clip loads
+// and plays only while it is on screen (with reduced motion, not at all). Clicking a clip opens it larger, with
+// controls and its full caption.
 function initScenes(sceneClips, hardClips) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const grid = document.getElementById("sceneGrid");
-  if (grid && sceneClips.clips?.length) {
-    grid.innerHTML = sceneClips.clips
+  const robot = (c) => `<b style="color:${COLORS[c.payload]}">${ROBOT_LABEL(c)}</b>`;
+  const grids = [
+    {
+      host: document.getElementById("sceneGrid"),
+      clips: sceneClips.clips || [],
+      tile: (c) => `${robot(c)}<span>${c.caption}</span><em>${c.speed}</em>`,
+      full: (c) => `${robot(c)}, ${c.caption}. Left camera, ${c.speed}.`,
+    },
+    {
+      host: document.getElementById("hardGrid"),
+      clips: hardClips.clips || [],
+      tile: (c) => `<b>${c.caption}</b><span>${c.text}</span><em>${robot(c)}, ${c.speed}</em>`,
+      full: (c) => `<b>${c.caption}.</b> ${c.text} ${robot(c)}, left camera, ${c.speed}.`,
+    },
+  ];
+
+  const dialog = document.getElementById("clipDialog");
+  const dVideo = dialog?.querySelector("video");
+  const dCaption = dialog?.querySelector(".clip-caption");
+  function openClip(c, full) {
+    if (!dialog?.showModal) return;
+    dVideo.poster = c.poster;
+    dVideo.src = c.file;
+    dCaption.innerHTML = full(c);
+    dialog.showModal();
+    if (!reduce) dVideo.play().catch(() => {});
+  }
+  if (dialog) {
+    dialog.addEventListener("close", () => {
+      dVideo.pause();
+      dVideo.removeAttribute("src");
+      dVideo.load();
+    });
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+    document.getElementById("clipClose")?.addEventListener("click", () => dialog.close());
+  }
+
+  const videos = [];
+  for (const g of grids) {
+    if (!g.host || !g.clips.length) continue;
+    g.host.innerHTML = g.clips
       .map(
-        (c) => `<figure class="scene-tile">
-          <video muted playsinline loop preload="none" poster="${c.poster}" data-src="${c.file}"
-            aria-label="${ROBOT_LABEL(c)}: ${c.caption}"${reduce ? " controls" : ""}></video>
-          <figcaption><b style="color:${COLORS[c.payload]}">${ROBOT_LABEL(c)}</b><span>${c.caption}</span><em>${c.speed}</em></figcaption>
+        (c, i) => `<figure class="scene-tile" data-i="${i}" tabindex="0" role="button" aria-label="Play larger: ${c.caption}">
+          <video muted playsinline loop preload="none" poster="${c.poster}" data-src="${c.file}" aria-hidden="true"></video>
+          <figcaption>${g.tile(c)}</figcaption>
         </figure>`
       )
       .join("");
-    const videos = [...grid.querySelectorAll("video")];
-    const load = (v) => {
-      if (!v.src) v.src = v.dataset.src;
+    const open = (e) => {
+      const tile = e.target.closest(".scene-tile");
+      if (tile) openClip(g.clips[Number(tile.dataset.i)], g.full);
     };
-    if (reduce) {
-      videos.forEach((v) => v.addEventListener("play", () => load(v), { once: true }));
-    } else if ("IntersectionObserver" in window) {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries) {
-            if (e.isIntersecting) {
-              load(e.target);
-              e.target.play().catch(() => {});
-            } else {
-              e.target.pause();
-            }
-          }
-        },
-        { threshold: 0.25 }
-      );
-      videos.forEach((v) => io.observe(v));
-    } else {
-      videos.forEach((v) => {
-        load(v);
-        v.autoplay = true;
-      });
-    }
-  }
-
-  // Hard cases: one clip at a time, chosen from the list, in the order of the paper's figure.
-  const hardNav = document.getElementById("hardNav");
-  const hardVideo = document.getElementById("hardVideo");
-  const hardCaption = document.getElementById("hardCaption");
-  const cases = hardClips.clips || [];
-  if (!hardNav || !hardVideo || !cases.length) return;
-  let stageVisible = false;
-  function showHard(i) {
-    const c = cases[i];
-    hardVideo.poster = c.poster;
-    hardVideo.src = c.file;
-    hardVideo.setAttribute("aria-label", c.caption);
-    hardCaption.innerHTML = `<b>${c.caption}.</b> ${c.text} <span class="hard-meta"><b style="color:${COLORS[c.payload]}">${ROBOT_LABEL(c)}</b>, left camera, ${c.speed}</span>`;
-    hardNav.querySelectorAll("button").forEach((btn, j) => {
-      btn.classList.toggle("active", j === i);
-      btn.setAttribute("aria-selected", String(j === i));
+    g.host.addEventListener("click", open);
+    g.host.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        open(e);
+      }
     });
-    if (stageVisible && !reduce) hardVideo.play().catch(() => {});
+    videos.push(...g.host.querySelectorAll("video"));
   }
-  hardNav.innerHTML = cases
-    .map((c, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}">${c.caption}</button>`)
-    .join("");
-  hardNav.addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (btn) showHard(Number(btn.dataset.i));
-  });
-  if (reduce) hardVideo.controls = true;
+  if (reduce) return;
+  const load = (v) => {
+    if (!v.src) v.src = v.dataset.src;
+  };
   if ("IntersectionObserver" in window) {
-    new IntersectionObserver(
-      ([e]) => {
-        stageVisible = e.isIntersecting;
-        if (stageVisible && !reduce) hardVideo.play().catch(() => {});
-        else hardVideo.pause();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            load(e.target);
+            e.target.play().catch(() => {});
+          } else {
+            e.target.pause();
+          }
+        }
       },
       { threshold: 0.25 }
-    ).observe(hardVideo);
+    );
+    videos.forEach((v) => io.observe(v));
   } else {
-    stageVisible = true;
+    videos.forEach((v) => {
+      load(v);
+      v.autoplay = true;
+    });
   }
-  showHard(0);
+}
+
+// Ground-truth revisits: the five robots' ground truth in 3D (grey), with one dot per revisit at the middle of its
+// later pass, in the robot's colour within a robot and in ink between robots. Clicking a dot draws both passes;
+// the table filters the dots to one robot or one pair. Same frame, levelling and height exaggeration as the
+// playback's 3D view.
+function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
+  const host = document.getElementById("revisit3d");
+  if (!host || !data?.revisits?.length) return;
+  const items = data.revisits;
+  const robotName = (p) => traj3d.payloads[String(p)]?.robot || `P${p}`;
+  const label = (p) => `<b style="color:${COLORS[p]}">P${p} (${robotName(p)})</b>`;
+  const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
+  const [ga, gb] = groundPlane || [0, 0];
+  const Z_EXAG = 1.5;
+
+  let cx = 0;
+  let cy = 0;
+  let n = 0;
+  for (const payload of Object.values(traj3d.payloads)) {
+    for (const p of payload.points) {
+      cx += p[1];
+      cy += p[2];
+      n += 1;
+    }
+  }
+  cx /= Math.max(n, 1);
+  cy /= Math.max(n, 1);
+  const toScene = (x, y, z) => [x - cx, (z - ga * x - gb * y) * Z_EXAG, -(y - cy)];
+
+  const scene = new THREE.Scene();
+  const syncBg = () => (scene.background = new THREE.Color(isDark() ? 0x1c1c1a : 0xf6f5f2));
+  syncBg();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 8000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  host.appendChild(renderer.domElement);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  const lineMaterials = [];
+  function stroke(flat, color, width, opacity, dashed = false) {
+    const geo = new LineGeometry();
+    geo.setPositions(flat);
+    const mat = new LineMaterial({
+      color,
+      linewidth: width,
+      transparent: opacity < 1,
+      opacity,
+      dashed,
+      dashSize: 2.5,
+      gapSize: 2,
+      worldUnits: false,
+    });
+    mat.resolution.set(Math.max(host.clientWidth, 1), Math.max(host.clientHeight, 1));
+    lineMaterials.push(mat);
+    const line = new Line2(geo, mat);
+    if (dashed) line.computeLineDistances();
+    return line;
+  }
+
+  // Grey ground truth of all five robots.
+  let reach = 40;
+  for (const payload of Object.values(traj3d.payloads)) {
+    let run = [];
+    let prevT = null;
+    const flush = () => {
+      if (run.length >= 6) scene.add(stroke(run, GT_COLOR, 1.2, 0.45));
+      run = [];
+    };
+    for (const p of payload.points) {
+      if (prevT != null && p[0] - prevT > TRAIL_GAP_S) flush();
+      const v = toScene(p[1], p[2], p[3]);
+      reach = Math.max(reach, Math.hypot(...v));
+      run.push(...v);
+      prevT = p[0];
+    }
+    flush();
+  }
+
+  // One dot per revisit, a fixed size on screen.
+  const N = items.length;
+  const pos = new Float32Array(N * 3);
+  const col = new Float32Array(N * 3);
+  const alpha = new Float32Array(N).fill(1);
+  const size = new Float32Array(N).fill(9);
+  items.forEach((r, i) => pos.set(toScene(...r.at), i * 3));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
+  geo.setAttribute("aAlpha", new THREE.BufferAttribute(alpha, 1));
+  geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+  const dotMat = new THREE.ShaderMaterial({
+    uniforms: { uScale: { value: renderer.getPixelRatio() }, uRing: { value: new THREE.Color() } },
+    vertexShader: `
+      attribute vec3 aColor;
+      attribute float aAlpha;
+      attribute float aSize;
+      uniform float uScale;
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        vColor = aColor;
+        vAlpha = aAlpha;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * uScale;
+      }`,
+    fragmentShader: `
+      uniform vec3 uRing;
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        float r = length(gl_PointCoord - 0.5) * 2.0;
+        if (r > 1.0) discard;
+        vec3 c = mix(vColor, uRing, smoothstep(0.66, 0.78, r));
+        gl_FragColor = vec4(c, vAlpha * (1.0 - smoothstep(0.86, 1.0, r)));
+      }`,
+    transparent: true,
+    depthTest: false,
+  });
+  const dots = new THREE.Points(geo, dotMat);
+  dots.renderOrder = 2;
+  scene.add(dots);
+  // The dot shader writes its colour straight to the canvas, so it takes sRGB components (THREE.Color would
+  // convert them to linear and darken them).
+  const rgb = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
+  function colourDots() {
+    const ink = rgb(isDark() ? "#ecece8" : "#1f1f1e");
+    items.forEach((r, i) => col.set(r.kind === "intra" ? rgb(COLORS[r.p]) : ink, i * 3));
+    dotMat.uniforms.uRing.value.setRGB(...rgb(isDark() ? "#1c1c1a" : "#f6f5f2"));
+    geo.attributes.aColor.needsUpdate = true;
+  }
+  colourDots();
+
+  // Home view from the south, as in the playback's 3D view, fitted to the revisits: the camera looks at the middle
+  // of their extent across the view and stands back until every one of them sits inside 92 % of the frame.
+  const viewDir = new THREE.Vector3(-north[0], 0.55, north[1]).normalize();
+  const centre = new THREE.Vector3();
+  const home = new THREE.Vector3();
+  let moved = false;
+  function setHome() {
+    const right = new THREE.Vector3().crossVectors(camera.up, viewDir).normalize();
+    const up = new THREE.Vector3().crossVectors(viewDir, right);
+    const pts = items.map((r, i) => new THREE.Vector3().fromArray(pos, i * 3));
+    const xs = pts.map((v) => v.dot(right)), ys = pts.map((v) => v.dot(up));
+    const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const mid = pts.reduce((a, v) => a + v.dot(viewDir), 0) / N;
+    centre.copy(right).multiplyScalar(mx).addScaledVector(up, my).addScaledVector(viewDir, mid);
+    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.92, th = tv * camera.aspect;
+    let d = 20;
+    for (const v of pts) {
+      const rel = v.clone().sub(centre);
+      d = Math.max(d, rel.dot(viewDir) + Math.abs(rel.dot(right)) / th, rel.dot(viewDir) + Math.abs(rel.dot(up)) / tv);
+    }
+    // Perspective makes the near side larger: project through the camera a few times, recentre and rescale.
+    for (let k = 0; k < 4; k++) {
+      camera.position.copy(viewDir).multiplyScalar(d).add(centre);
+      camera.lookAt(centre);
+      camera.updateMatrixWorld();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const v of pts) {
+        const q = v.clone().project(camera);
+        x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
+      }
+      centre.addScaledVector(right, ((x0 + x1) / 2) * d * (th / 0.92)).addScaledVector(up, ((y0 + y1) / 2) * d * (tv / 0.92));
+      d *= Math.max((x1 - x0) / 2, (y1 - y0) / 2) / 0.92;
+    }
+    home.copy(viewDir).multiplyScalar(d).add(centre);
+  }
+  function resetView() {
+    setHome();
+    camera.position.copy(home);
+    controls.target.copy(centre);
+    controls.update();
+    moved = false;
+  }
+  camera.far = reach * 10;
+  controls.addEventListener("start", () => (moved = true));
+  document.getElementById("revisitReset")?.addEventListener("click", resetView);
+
+  // State: a filter (one robot, or a pair) and a selected revisit.
+  let filter = null;
+  let selected = -1;
+  const pairOf = (r) => [Math.max(r.p, r.q), Math.min(r.p, r.q)];
+  const inFilter = (r) => !filter || (pairOf(r)[0] === filter[0] && pairOf(r)[1] === filter[1]);
+  const highlight = new THREE.Group();
+  highlight.renderOrder = 1;
+  scene.add(highlight);
+  const flatOf = (pts) => pts.flatMap((q) => toScene(...q));
+
+  const info = document.getElementById("revisitInfo");
+  const intra = items.filter((r) => r.kind === "intra").length;
+  function describe() {
+    if (selected >= 0) {
+      const r = items[selected];
+      const kind = r.kind === "intra" ? "intra-robot" : "inter-robot";
+      return `<p><b>${r.id}</b>, ${kind}</p>
+        <p>Later pass: ${label(r.p)}, ${r.seq.join(", ")}, ${r.length_m.toFixed(1)}&nbsp;m</p>
+        <p>Earlier pass: ${label(r.q)}, ${r.partner_seq.join(", ")}</p>
+        <p>${r.visual ? "Part of" : "Not part of"} the visual place recognition set</p>`;
+    }
+    if (filter) {
+      const k = items.filter(inFilter).length;
+      return filter[0] === filter[1]
+        ? `<p>${label(filter[0])}: ${k} intra-robot revisits.</p>`
+        : `<p>${label(filter[1])} and ${label(filter[0])}: ${k} inter-robot revisits.</p>`;
+    }
+    return `<p>All ${N} revisits: ${intra} intra-robot and ${N - intra} inter-robot.</p>`;
+  }
+
+  function apply() {
+    items.forEach((r, i) => {
+      const f = inFilter(r);
+      alpha[i] = selected >= 0 ? (i === selected ? 1 : f ? 0.28 : 0.08) : f ? 1 : 0.1;
+      size[i] = i === selected ? 15 : 9;
+    });
+    geo.attributes.aAlpha.needsUpdate = true;
+    geo.attributes.aSize.needsUpdate = true;
+    for (const child of [...highlight.children]) {
+      highlight.remove(child);
+      child.geometry.dispose();
+      const k = lineMaterials.indexOf(child.material);
+      if (k >= 0) lineMaterials.splice(k, 1);
+      child.material.dispose();
+    }
+    if (selected >= 0) {
+      const r = items[selected];
+      for (const run of r.earlier) {
+        if (run.length >= 2) highlight.add(stroke(flatOf(run), COLORS[r.q], 4, 0.9, r.kind === "intra"));
+      }
+      if (r.later.length >= 2) highlight.add(stroke(flatOf(r.later), COLORS[r.p], 4.5, 1));
+    }
+    info.innerHTML = describe();
+    matrix.querySelectorAll("button").forEach((b) => {
+      const on = filter && Number(b.dataset.a) === filter[0] && Number(b.dataset.b) === filter[1];
+      b.classList.toggle("is-active", !!on);
+      b.setAttribute("aria-pressed", String(!!on));
+    });
+    requestRender();
+  }
+
+  // Table of counts: one robot on the diagonal, one pair below it.
+  const matrix = document.getElementById("revisitMatrix");
+  const counts = Array.from({ length: 5 }, () => new Array(5).fill(0));
+  for (const r of items) {
+    const [a, b] = pairOf(r);
+    counts[a][b] += 1;
+  }
+  const maxCount = Math.max(...counts.flat());
+  let table = `<table><caption>Revisits per robot and robot pair</caption><thead><tr><th></th>`;
+  for (let b = 0; b < 5; b++) table += `<th scope="col" style="color:${COLORS[b]}">P${b}</th>`;
+  table += `</tr></thead><tbody>`;
+  for (let a = 0; a < 5; a++) {
+    table += `<tr><th scope="row"><span style="color:${COLORS[a]}">P${a}</span> ${robotName(a)}</th>`;
+    for (let b = 0; b < 5; b++) {
+      if (b > a) {
+        table += `<td></td>`;
+        continue;
+      }
+      const k = counts[a][b];
+      const tint = a === b ? COLORS[a] : "var(--ink)";
+      const what = a === b ? `P${a}, intra-robot` : `P${b} and P${a}, inter-robot`;
+      table += `<td><button type="button" data-a="${a}" data-b="${b}" style="--tint:${tint};--w:${(k / maxCount).toFixed(3)}" aria-label="${what}: ${k}">${k}</button></td>`;
+    }
+    table += `</tr>`;
+  }
+  matrix.innerHTML = `${table}</tbody></table>`;
+  matrix.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const pair = [Number(b.dataset.a), Number(b.dataset.b)];
+    filter = filter && filter[0] === pair[0] && filter[1] === pair[1] ? null : pair;
+    if (selected >= 0 && !inFilter(items[selected])) selected = -1;
+    apply();
+  });
+
+  // Picking: the dot nearest the pointer on screen, within 10 px.
+  const v = new THREE.Vector3();
+  function nearest(e) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    let best = -1;
+    let bestD = 10;
+    for (let i = 0; i < N; i++) {
+      if (alpha[i] < 0.2 && i !== selected) continue;
+      v.fromArray(pos, i * 3).project(camera);
+      if (v.z > 1) continue;
+      const d = Math.hypot(((v.x + 1) / 2) * rect.width - x, ((1 - v.y) / 2) * rect.height - y);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+  let down = null;
+  renderer.domElement.addEventListener("pointerdown", (e) => (down = [e.clientX, e.clientY]));
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    selected = nearest(e);
+    apply();
+  });
+  renderer.domElement.addEventListener("pointermove", (e) => {
+    if (e.buttons) return;
+    renderer.domElement.style.cursor = nearest(e) >= 0 ? "pointer" : "";
+  });
+
+  window.addEventListener("neuroam-theme", () => {
+    syncBg();
+    colourDots();
+    requestRender();
+  });
+
+  function resize() {
+    const w = Math.max(host.clientWidth, 1);
+    const h = Math.max(host.clientHeight, 1);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    for (const mat of lineMaterials) mat.resolution.set(w, h);
+    if (!moved) resetView();
+    requestRender();
+  }
+
+  // Render only while the view is on screen and something moves.
+  let visible = false;
+  let frames = 0;
+  function requestRender() {
+    frames = Math.max(frames, 2);
+  }
+  controls.addEventListener("change", requestRender);
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    if (visible) requestRender();
+  }).observe(host);
+  (function loop() {
+    requestAnimationFrame(loop);
+    if (!visible) return;
+    controls.update();
+    if (frames > 0) {
+      frames -= 1;
+      renderer.render(scene, camera);
+    }
+  })();
+
+  new ResizeObserver(resize).observe(host);
+  resize();
+  apply();
 }
 
 async function main() {
   initTheme();
   initHeroParallax();
-  const [platforms, traj, sequences, comm, sceneClips, hardClips, traj3d, cloudMeta] = await Promise.all([
+  const [platforms, traj, sequences, comm, sceneClips, hardClips, traj3d, cloudMeta, revisits] = await Promise.all([
     loadJSON("static/data/platforms.json"),
     loadJSON("static/data/trajectories.json"),
     loadJSON("static/data/sequences.json"),
@@ -1615,6 +1973,7 @@ async function main() {
     loadJSON("static/data/hard_clips.json?v=1"),
     loadJSON("static/data/trajectories_3d.json"),
     loadJSON("static/cloud/campus_meta.json?v=3").catch(() => ({})),
+    loadJSON("static/data/revisits.json?v=1").catch(() => null),
   ]);
 
   const steps = [
@@ -1622,6 +1981,7 @@ async function main() {
     ["playback", () => initPlayback(traj, sequences, comm)],
     ["map3d", () => initMap3D(traj3d, cloudMeta.ground_plane, mapNorth(traj, traj3d))],
     ["cloud", () => initCloud()],
+    ["revisits", () => initRevisits(revisits, traj3d, cloudMeta.ground_plane, mapNorth(traj, traj3d))],
     ["cad", () => initCAD()],
     ["scenes", () => initScenes(sceneClips, hardClips)],
   ];
