@@ -3,8 +3,9 @@
 
 An oblique view of the campus point cloud (static/cloud/campus_xyz_u16.bin, from build_cloud.py), seen from the
 south-west, in soft greys shaded by height above the ground, with the five ground-truth paths
-(static/data/trajectories_3d.json) drawn over it in their payload colours. Each image is drawn on its theme's page colour (--surface in
-site.css), which keeps the file small; the page fades it further with CSS.
+(static/data/trajectories_3d.json) drawn faintly over it in muted payload colours, so they do not compete with the
+title. Each image is drawn on its theme's page colour (--surface in site.css), which keeps the file small; the page
+fades it further with CSS.
 
 Writes static/images/head_cloud.webp (grey points for the light theme) and static/images/head_cloud_dark.webp
 (light points for the dark theme). Needs numpy and Pillow:
@@ -33,10 +34,12 @@ FOV_DEG = 30.0
 DISTANCE_M = 1000.0
 CENTER_SHIFT = (-15.0, 100.0)     # look-at point relative to the path centroid, (east, north) metres
 HEIGHT_SPAN_M = 30.0            # height that reaches the darkest grey
+PATH_SATURATION = 0.45          # payload colours mixed this much with the grey of the points (1 = full colour)
+PATH_WIDTH = 2                  # path width in output pixels
 THEMES = {
-    # name: (page colour, ground grey, roof grey) as 0..255, path alpha
-    "head_cloud": ((246, 245, 242), (196, 195, 189), (112, 111, 106), 210),
-    "head_cloud_dark": ((20, 20, 19), (92, 92, 88), (205, 204, 198), 220),
+    # name: (page colour, ground grey, roof grey) as 0..255, path alpha (0 leaves the paths out)
+    "head_cloud": ((246, 245, 242), (196, 195, 189), (112, 111, 106), 130),
+    "head_cloud_dark": ((20, 20, 19), (92, 92, 88), (205, 204, 198), 130),
 }
 
 
@@ -129,13 +132,15 @@ def main() -> None:
 
         layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(layer)
-        for color, seg in paths:
+        for color, seg in paths if path_alpha else []:
             if len(seg) < 2:
                 continue
             e = to_enu(seg[:, 1], seg[:, 2], seg[:, 3])
             pu, pv, pz = project(e)
-            rgba = tuple(int(color[i:i + 2], 16) for i in (1, 3, 5)) + (path_alpha,)
-            draw.line(list(zip(pu.tolist(), pv.tolist())), fill=rgba, width=3 * SUPER, joint="curve")
+            grey = (g0a + g1a) / 2
+            line_rgb = [int(grey[k] + (int(color[1 + 2 * k:3 + 2 * k], 16) - grey[k]) * PATH_SATURATION) for k in range(3)]
+            draw.line(list(zip(pu.tolist(), pv.tolist())), fill=tuple(line_rgb) + (path_alpha,),
+                      width=PATH_WIDTH * SUPER, joint="curve")
         im = Image.alpha_composite(Image.new("RGBA", im.size, page + (255,)), Image.alpha_composite(im, layer))
         im = im.convert("RGB").resize((WIDTH, HEIGHT), Image.LANCZOS)
         out = args.out / f"{name}.webp"

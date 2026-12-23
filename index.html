@@ -12,14 +12,14 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="static/css/site.css?v=20261223e">
+  <link rel="stylesheet" href="static/css/site.css?v=20261223k">
 </head>
 <body>
   <header class="site-header">
     <div class="wrap">
       <a class="brand" href="#top">NeuROAM</a>
       <nav class="nav" aria-label="Sections">
-        <a href="#platforms">Platforms</a>
+        <a href="#overview">Overview</a>
         <a href="#playback">Playback</a>
         <a href="#cloud">Map</a>
         <a href="#payload">Payload</a>
@@ -33,8 +33,8 @@
   <main id="top">
     <section class="paper-head" id="hero">
       <div class="paper-head-bg" aria-hidden="true">
-        <img class="bg-light" src="static/images/head_cloud.webp" alt="" width="2000" height="640" decoding="async" loading="lazy">
-        <img class="bg-dark" src="static/images/head_cloud_dark.webp" alt="" width="2000" height="640" decoding="async" loading="lazy">
+        <img class="bg-light" src="static/images/head_cloud.webp?v=2" alt="" width="2000" height="640" decoding="async" loading="lazy">
+        <img class="bg-dark" src="static/images/head_cloud_dark.webp?v=2" alt="" width="2000" height="640" decoding="async" loading="lazy">
       </div>
       <div class="wrap">
         <h1 class="paper-title"><span class="paper-name">NeuROAM</span>: A Dataset for Large-Scale, Heterogeneous, Multi-Robot SLAM with Real Communication Measurements</h1>
@@ -80,40 +80,12 @@
       </div>
     </section>
 
-    <section class="hero-meta">
-      <div class="wrap">
-        <div class="stats" id="heroStats"></div>
-      </div>
-    </section>
-
-    <section id="platforms">
+    <section id="overview">
       <div class="wrap">
         <div class="section-head">
-          <h2>Platforms</h2>
+          <h2>Overview</h2>
         </div>
-
-        <div class="platforms-panel">
-          <div class="payload-swatches" id="swatches"></div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Payload</th>
-                  <th>Robot</th>
-                  <th>Sequences</th>
-                  <th>Duration</th>
-                  <th>Distance</th>
-                  <th>Scenes</th>
-                </tr>
-              </thead>
-              <tbody id="platformRows"></tbody>
-            </table>
-          </div>
-          <div class="platform-sensors" id="sensorNote"></div>
-        </div>
-
-        <h3 class="subhead">Meet the platforms</h3>
-        <div class="robot-grid fleet-grid" id="robotGrid"></div>
+        <div id="overviewBody"></div>
       </div>
     </section>
 
@@ -271,6 +243,6 @@
     }
   }
   </script>
-  <script type="module" src="static/js/site.js?v=20261223e"></script>
+  <script type="module" src="static/js/site.js?v=20261223i"></script>
 </body>
 </html>

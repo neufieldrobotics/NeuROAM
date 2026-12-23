@@ -103,41 +103,6 @@ function initTheme() {
   });
 }
 
-function initFleet(platforms) {
-  const grid = document.getElementById("robotGrid");
-  if (!grid) return;
-  grid.innerHTML = platforms.platforms
-    .map((p) => {
-      const photo = ROBOT_PHOTOS[p.id];
-      return `<figure class="fleet-card" style="--accent:${COLORS[p.id]}">
-        <div class="fleet-photo">
-          <img src="${photo.file}" alt="P${p.id} ${p.robot} with the NeuROAM payload" width="${photo.w}" height="${photo.h}" loading="lazy" />
-        </div>
-        <figcaption>
-          <b style="color:${COLORS[p.id]}">P${p.id} ${p.robot}</b>
-          <span>${p.sequences} sequences · ${p.distance_km} km</span>
-        </figcaption>
-      </figure>`;
-    })
-    .join("");
-}
-
-function renderHero(meta, platforms) {
-  const totals = platforms.totals;
-  const stats = [
-    [totals.sequences, "sequences"],
-    [`${totals.hours} h`, "duration"],
-    [`${totals.km} km`, "distance"],
-    [totals.floors, "floors"],
-    [totals.elevators, "elevator rides"],
-  ];
-  document.getElementById("heroStats").innerHTML = stats
-    .map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`)
-    .join("");
-  const aff = document.getElementById("affiliation");
-  if (aff) aff.textContent = meta.affiliation || "";
-}
-
 function initHeroParallax() {
   const hero = document.getElementById("hero");
   if (!hero || !document.getElementById("heroParallax")) return;
@@ -200,37 +165,40 @@ function initHeroParallax() {
   onScroll();
 }
 
-function renderPlatforms(platforms) {
-  const swatches = document.getElementById("swatches");
-  const rows = document.getElementById("platformRows");
-  const sensors = document.getElementById("sensorNote");
-  if (swatches) {
-    swatches.innerHTML = platforms.platforms
-      .map(
-        (p) =>
-          `<span class="swatch"><i style="background:${p.color}"></i>P${p.id} ${p.robot}</span>`
-      )
-      .join("");
-  }
-  if (rows) {
-    rows.innerHTML = platforms.platforms
-      .map(
-        (p) => `<tr>
-        <td class="pid" style="color:${p.color}">P${p.id}</td>
-        <td>${p.robot}</td>
-        <td>${p.sequences}</td>
-        <td>${p.duration_min} min</td>
-        <td>${p.distance_km} km</td>
-        <td>${p.scenes || "—"}</td>
-      </tr>`
-      )
-      .join("");
-  }
-  if (sensors) {
-    sensors.innerHTML = platforms.sensors
-      .map((s) => `<span><b>${s.name}</b> ${s.rate}</span>`)
-      .join("");
-  }
+// Overview: the dataset totals, one card per robot with its photo and numbers, and the sensors of the payload.
+function renderOverview(platforms) {
+  const host = document.getElementById("overviewBody");
+  if (!host) return;
+  const T = platforms.totals;
+  const figure = (value, label) => `<div><b>${value}</b><span>${label}</span></div>`;
+  const totals = [
+    figure(T.sequences, "sequences"),
+    figure(`${T.hours} h`, "duration"),
+    figure(`${T.km} km`, "distance"),
+    figure(T.floors, "floors"),
+    figure(T.elevators, "elevator rides"),
+  ];
+  const cards = platforms.platforms.map((p) => {
+    const photo = ROBOT_PHOTOS[p.id];
+    return `<figure class="ov-card" style="--accent:${COLORS[p.id]}">
+        <div class="ov-photo">
+          <img src="${photo.file}" alt="P${p.id} ${p.robot} with the NeuROAM payload" width="${photo.w}" height="${photo.h}" loading="lazy">
+        </div>
+        <figcaption>
+          <div class="ov-name"><b>P${p.id}</b> ${p.robot}</div>
+          <div class="ov-figures">
+            ${figure(p.sequences, "sequences")}
+            ${figure(`${Math.round(p.duration_min)} min`, "duration")}
+            ${figure(`${p.distance_km} km`, "distance")}
+          </div>
+        </figcaption>
+      </figure>`;
+  });
+  const sensors = platforms.sensors.map((x) => `<span><b>${x.name}</b> ${x.rate}</span>`);
+  host.innerHTML = `
+    <div class="ov-totals">${totals.join("")}</div>
+    <div class="ov-cards">${cards.join("")}</div>
+    <p class="ov-sensors"><span class="ov-sensors-lead">Sensors on every robot</span>${sensors.join("")}</p>`;
 }
 
 function interpolatePose(points, t) {
@@ -1653,8 +1621,7 @@ function initScenes(sceneClips, hardClips) {
 async function main() {
   initTheme();
   initHeroParallax();
-  const [meta, platforms, traj, sequences, comm, sceneClips, hardClips, traj3d, cloudMeta] = await Promise.all([
-    loadJSON("static/data/meta.json"),
+  const [platforms, traj, sequences, comm, sceneClips, hardClips, traj3d, cloudMeta] = await Promise.all([
     loadJSON("static/data/platforms.json"),
     loadJSON("static/data/trajectories.json"),
     loadJSON("static/data/sequences.json"),
@@ -1666,9 +1633,7 @@ async function main() {
   ]);
 
   const steps = [
-    ["hero", () => renderHero(meta, platforms)],
-    ["platforms", () => renderPlatforms(platforms)],
-    ["fleet", () => initFleet(platforms)],
+    ["overview", () => renderOverview(platforms)],
     ["playback", () => initPlayback(traj, sequences, comm)],
     ["map3d", () => initMap3D(traj3d, cloudMeta.ground_plane, mapNorth(traj, traj3d))],
     ["cloud", () => initCloud()],

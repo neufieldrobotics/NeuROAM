@@ -397,35 +397,6 @@ html[data-theme="dark"] .hero-layer-scan {
   background: color-mix(in srgb, var(--panel) 88%, transparent);
 }
 
-.hero-meta {
-  padding: 1.75rem 0 2rem;
-  border-top: 1px solid var(--rule);
-  background: var(--surface);
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.stat {
-  border-top: 1px solid var(--rule);
-  padding-top: 0.65rem;
-}
-
-.stat b {
-  display: block;
-  font-size: 1.35rem;
-  letter-spacing: -0.03em;
-  font-weight: 600;
-}
-
-.stat span {
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-
 .authors {
   margin-top: 1.25rem;
   color: var(--ink2);
@@ -528,28 +499,6 @@ section {
   color: var(--ink2);
   max-width: 36rem;
   font-size: 0.95rem;
-}
-
-.payload-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem 0.9rem;
-  margin-bottom: 1rem;
-  font-size: 0.86rem;
-}
-
-.swatch {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--ink2);
-}
-
-.swatch i {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  display: inline-block;
 }
 
 .table-wrap {
@@ -1016,10 +965,6 @@ tr:last-child td {
     grid-template-columns: 1fr;
   }
 
-  .stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .scenes-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1035,10 +980,6 @@ tr:last-child td {
 }
 
 @media (max-width: 560px) {
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .wrap {
     width: min(var(--max), calc(100% - 1.5rem));
   }
@@ -1049,13 +990,6 @@ tr:last-child td {
   font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: -0.02em;
-}
-
-.robot-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-top: 0.75rem;
 }
 
 .player-shell {
@@ -1200,9 +1134,6 @@ tr:last-child td {
 }
 
 @media (max-width: 960px) {
-  .robot-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .maps-grid {
     grid-template-columns: 1fr;
   }
@@ -1421,97 +1352,6 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   margin-top: 1.25rem;
   color: var(--muted);
   font-size: 0.85rem;
-}
-
-.fleet-grid {
-  align-items: stretch;
-}
-
-.fleet-card {
-  margin: 0;
-  border: 1px solid var(--rule);
-  background: var(--panel);
-  overflow: hidden;
-}
-
-.fleet-photo {
-  height: 210px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0.9rem 0.75rem 0.65rem;
-  /* light in both themes: the cut-outs are partly transparent and only look right on a light ground */
-  background: color-mix(in srgb, var(--accent) 11%, #ffffff);
-  border-bottom: 2px solid var(--accent);
-}
-
-.fleet-photo img {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 100%;
-}
-
-.fleet-card figcaption {
-  padding: 0.55rem 0.65rem 0.7rem;
-  display: grid;
-  gap: 0.15rem;
-}
-
-.fleet-card figcaption b {
-  font-size: 0.9rem;
-}
-
-.fleet-card figcaption span {
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
-.platforms-panel {
-  border: 1px solid var(--rule);
-  background: var(--panel);
-  overflow: hidden;
-}
-
-.platforms-panel .payload-swatches {
-  padding: 0.85rem 1rem 0.55rem;
-  margin: 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.platforms-panel .table-wrap {
-  border: none;
-  margin: 0;
-}
-
-.platforms-panel table {
-  margin: 0;
-}
-
-.platform-sensors {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem 1.1rem;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--rule);
-  background: var(--panel-2);
-  color: var(--ink2);
-  font-size: 0.84rem;
-}
-
-.platform-sensors b {
-  color: var(--ink);
-  font-weight: 600;
-  margin-right: 0.25rem;
-}
-
-#platforms .subhead {
-  margin-top: 1.75rem;
-}
-
-#platforms .robot-grid {
-  margin-top: 0.65rem;
 }
 
 /* Synced map duo */
@@ -1805,5 +1645,151 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
 
   #playback #linkBands {
     margin-top: 0.75rem;
+  }
+}
+
+/* Overview: dataset totals, one card per robot, and the payload's sensors */
+.ov-totals,
+.ov-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ov-totals {
+  margin-bottom: 1.5rem;
+}
+
+.ov-totals div {
+  border-top: 2px solid var(--ink);
+  padding-top: 0.55rem;
+}
+
+.ov-totals b {
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-totals span,
+.ov-figures span {
+  color: var(--muted);
+}
+
+.ov-totals span {
+  font-size: 0.85rem;
+}
+
+.ov-card {
+  margin: 0;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.ov-photo {
+  height: 190px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0.9rem 0.75rem 0.65rem;
+  /* light in both themes: the cut-outs are partly transparent and only look right on a light ground */
+  background: color-mix(in srgb, var(--accent) 11%, #ffffff);
+  border-bottom: 2px solid var(--accent);
+}
+
+.ov-photo img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.ov-card figcaption {
+  padding: 0.65rem 0.75rem 0.75rem;
+}
+
+.ov-name {
+  font-size: 0.98rem;
+  font-weight: 500;
+}
+
+.ov-name b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ov-figures {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--rule);
+}
+
+.ov-figures b {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ov-figures span {
+  font-size: 0.74rem;
+}
+
+/* Narrow cards: one figure per line, value on the left and its label on the right */
+@container (max-width: 200px) {
+  .ov-figures {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .ov-figures div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+}
+
+.ov-sensors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 1.1rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink2);
+}
+
+.ov-sensors b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ov-sensors .ov-sensors-lead {
+  color: var(--muted);
+}
+
+@media (max-width: 960px) {
+  .ov-totals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ov-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ov-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

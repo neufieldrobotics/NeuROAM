@@ -445,7 +445,7 @@ def main():
                 {"name": "LiDAR", "rate": "10 Hz", "detail": "Ouster OS1-128 (P0, P2) or OS1-32 (P1, P3, P4)"},
                 {"name": "IMU", "rate": "200 Hz", "detail": "VectorNav VN-100"},
                 {"name": "GNSS", "rate": "1 Hz", "detail": "u-blox ZED-F9T timing receiver"},
-                {"name": "Radio", "rate": "0.2 Hz telemetry", "detail": "Doodle Labs RM-2450 mesh radio"},
+                {"name": "Radio", "rate": "0.2 Hz", "detail": "Doodle Labs RM-2450 mesh radio"},
             ],
             "totals": {"sequences": 67, "hours": 3.95, "km": 12.7, "floors": 14, "elevators": 28},
         },
