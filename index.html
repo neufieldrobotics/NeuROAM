@@ -12,7 +12,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="static/css/site.css?v=20261223a">
+  <link rel="stylesheet" href="static/css/site.css?v=20261223e">
 </head>
 <body>
   <header class="site-header">
@@ -32,6 +32,10 @@
 
   <main id="top">
     <section class="paper-head" id="hero">
+      <div class="paper-head-bg" aria-hidden="true">
+        <img class="bg-light" src="static/images/head_cloud.webp" alt="" width="2000" height="640" decoding="async" loading="lazy">
+        <img class="bg-dark" src="static/images/head_cloud_dark.webp" alt="" width="2000" height="640" decoding="async" loading="lazy">
+      </div>
       <div class="wrap">
         <h1 class="paper-title"><span class="paper-name">NeuROAM</span>: A Dataset for Large-Scale, Heterogeneous, Multi-Robot SLAM with Real Communication Measurements</h1>
         <p class="author-list">
@@ -86,7 +90,6 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Platforms</h2>
-          <p>Same sensing payload on five robots. Paper numbering: P0 Spot through P4 Go2.</p>
         </div>
 
         <div class="platforms-panel">
@@ -110,7 +113,6 @@
         </div>
 
         <h3 class="subhead">Meet the platforms</h3>
-        <p class="note" style="margin-top:0">Go2-W is the Go2 chassis with wheels.</p>
         <div class="robot-grid fleet-grid" id="robotGrid"></div>
       </div>
     </section>
@@ -119,14 +121,13 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Synchronized playback</h2>
-          <p>One shared clock. Neutral ground-truth paths first, then payload-coloured trails on the 2D map and 3D height view.</p>
         </div>
 
         <div class="player-shell">
           <div class="player-toolbar controls">
             <button type="button" id="playBtn">Play</button>
-            <label class="clock-label" id="clockLabel">—</label>
             <input type="range" id="timeSlider" min="0" max="1000" value="0" aria-label="Time scrubber">
+            <label class="clock-label" id="clockLabel">—</label>
             <label>Speed
               <select id="speedSelect" aria-label="Playback speed">
                 <option value="1">1×</option>
@@ -154,9 +155,9 @@
             </div>
           </div>
 
-          <div class="status-strip" id="robotPanels" aria-label="Platform status"></div>
           <div class="link-graph-wrap" id="linkBands" aria-label="Inter-robot radio topology"></div>
-          <p class="note">Grey routes = full ground truth. Coloured trails follow the clock. The circle shows live radio links among payloads and the base station.</p>
+          <div id="timeline" aria-label="Recording and radio timeline; click to move the clock"></div>
+          <p class="note">Grey routes = full ground truth. Coloured trails follow the clock. The circle shows live radio links among payloads and the base station. On the timeline, each bar is a recorded sequence labelled with where it was, and the strip under it darkens with the number of robots in radio reach. Click or drag on it to move the clock.</p>
         </div>
       </div>
     </section>
@@ -184,7 +185,6 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Payload</h2>
-          <p>One enclosure on every robot. Orbit, explode the stack, or clip through the shell.</p>
         </div>
         <div class="cad-ui">
           <button type="button" data-view="iso">Iso</button>
@@ -210,12 +210,10 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Scenes in motion</h2>
-          <p>Left-camera clips from each robot, from the face-blurred release. Each clip is one continuous shot.</p>
         </div>
         <div class="scene-grid" id="sceneGrid"></div>
 
         <h3 class="subhead">Hard cases</h3>
-        <p class="note" style="margin-top:0">The conditions of the paper's scenario figure, as video. Select a case.</p>
         <div class="hard-cases" id="hardCases">
           <div class="hard-nav" id="hardNav" role="tablist" aria-label="Hard cases"></div>
           <figure class="hard-stage">
@@ -273,6 +271,6 @@
     }
   }
   </script>
-  <script type="module" src="static/js/site.js?v=20261223a"></script>
+  <script type="module" src="static/js/site.js?v=20261223e"></script>
 </body>
 </html>

@@ -664,7 +664,7 @@ tr:last-child td {
   font-variant-numeric: tabular-nums;
   color: var(--ink2);
   font-size: 0.88rem;
-  min-width: 11rem;
+  min-width: 7.5rem;
 }
 
 .link-graph-wrap {
@@ -1216,9 +1216,43 @@ tr:last-child td {
 
 /* Paper header: title, authors, affiliations and links, centred, as on academic project pages */
 .paper-head {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-top: none;
   padding: 4.25rem 0 2.75rem;
   text-align: center;
+}
+
+/* Faint campus render behind the header (tools/build_head_image.py), drawn on the page colour and faded out
+   towards the bottom so it meets the stats band without an edge. */
+.paper-head-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.paper-head-bg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+  opacity: 0.4;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 98%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 98%);
+}
+
+.paper-head-bg .bg-dark,
+html[data-theme="dark"] .paper-head-bg .bg-light {
+  display: none;
+}
+
+html[data-theme="dark"] .paper-head-bg .bg-dark {
+  display: block;
+  opacity: 0.38;
 }
 
 .paper-head .paper-title {
@@ -1321,7 +1355,7 @@ tr:last-child td {
 }
 
 .link-pill.is-pending {
-  background: transparent;
+  background: var(--surface);
   color: var(--ink2);
   border-color: var(--rule);
   cursor: default;
@@ -1525,30 +1559,14 @@ tr:last-child td {
   width: 100%;
 }
 
-.status-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+/* Out of the flow, so the canvas size never feeds back into the pane size. */
+#map3d {
+  position: relative;
 }
 
-.status-chip {
-  border: 1px solid var(--rule);
-  border-left: 3px solid var(--accent, var(--rule));
-  background: var(--panel);
-  padding: 0.45rem 0.65rem;
-  min-width: 9rem;
-  display: grid;
-  gap: 0.1rem;
-}
-
-.status-chip strong {
-  font-size: 0.85rem;
-}
-
-.status-chip span {
-  color: var(--muted);
-  font-size: 0.78rem;
+#map3d canvas {
+  position: absolute;
+  inset: 0;
 }
 
 /* Hard cases browser */
@@ -1729,5 +1747,63 @@ tr:last-child td {
 @media (max-width: 720px) {
   #cloudView {
     height: 420px;
+  }
+}
+
+/* Playback: maps with the radio graph beside them, then the timeline (click or drag on it to move the clock) */
+#playback .player-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  grid-template-areas: "tool tool" "maps radio" "tl tl" "note note";
+  column-gap: 0.75rem;
+}
+
+#playback .player-toolbar {
+  grid-area: tool;
+}
+
+#playback .map-duo {
+  grid-area: maps;
+}
+
+#playback .map-pane {
+  min-height: 420px;
+}
+
+#playback #linkBands {
+  grid-area: radio;
+  margin-top: 0;
+}
+
+#timeline {
+  grid-area: tl;
+  margin-top: 0.75rem;
+  border: 1px solid var(--rule);
+  background: var(--panel);
+}
+
+#timeline canvas {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  touch-action: none;
+}
+
+#playback .note {
+  grid-area: note;
+}
+
+@media (max-width: 960px) {
+  #playback .player-shell {
+    grid-template-columns: 1fr;
+    grid-template-areas: "tool" "maps" "radio" "tl" "note";
+  }
+
+  #playback .map-pane {
+    min-height: 360px;
+  }
+
+  #playback #linkBands {
+    margin-top: 0.75rem;
   }
 }

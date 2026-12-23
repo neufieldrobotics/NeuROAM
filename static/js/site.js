@@ -294,16 +294,32 @@ function linkStateAt(comm, tNow, a, b) {
   return null;
 }
 
+// Pose at t, or null when the robot is not recording then (before its first pose, after its last, or in a gap).
+function livePose(points, t) {
+  if (!points.length || t < points[0][0] || t > points[points.length - 1][0]) return null;
+  let lo = 0;
+  let hi = points.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid][0] <= t) lo = mid;
+    else hi = mid;
+  }
+  if (points[hi][0] - points[lo][0] > TRAIL_GAP_S) return null;
+  return interpolatePose(points, t);
+}
+
 function drawLinkGraph(comm, tNow) {
   const host = document.getElementById("linkBands");
   if (!host) return;
 
   const robots = ["P0", "P1", "P2", "P3", "P4"];
-  const W = 520;
-  const H = 360;
-  const cx = 250;
-  const cy = 188;
-  const R = 118;
+  // In the side column beside the maps the drawing is smaller, so labels keep their size.
+  const compact = host.clientWidth > 0 && host.clientWidth < 420;
+  const W = compact ? 290 : 520;
+  const H = compact ? 250 : 360;
+  const cx = compact ? 145 : 250;
+  const cy = compact ? 128 : 188;
+  const R = compact ? 86 : 118;
   const pos = { BS: { x: cx, y: cy } };
   robots.forEach((id, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / robots.length;
@@ -350,8 +366,8 @@ function drawLinkGraph(comm, tNow) {
       const isBS = id === "BS";
       const color = isBS ? "#8a8a85" : COLORS[Number(id.slice(1))];
       const robot = isBS ? "Base" : comm.meta.nodes[id]?.robot || id;
-      const r = isBS ? 16 : 18;
-      const labelY = isBS ? p.y + 32 : p.y + (p.y < cy ? -28 : 30);
+      const r = compact ? (isBS ? 12 : 13) : isBS ? 16 : 18;
+      const labelY = isBS ? p.y + r + 14 : p.y + (p.y < cy ? -(r + 9) : r + 14);
       return `<g class="link-node" data-id="${id}">
         <circle cx="${p.x}" cy="${p.y}" r="${r + 5}" class="link-node-halo" style="stroke:${color}" />
         <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${color}" />
@@ -444,6 +460,169 @@ function splitTrail(points, tNow) {
   return segs;
 }
 
+// Timeline under the maps: one row per robot with its recorded sequences (labelled with the place) and a strip of
+// how many peers it could reach by radio. Each row label shows where the robot is now and its height; click or
+// drag to move the clock.
+function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
+  const host = document.getElementById("timeline");
+  const canvas = document.createElement("canvas");
+  host.appendChild(canvas);
+  const ctx = canvas.getContext("2d");
+  const LABEL_W = 178;
+  const AXIS_H = 24;
+  const ROW_H = 36;
+  const PAD_R = 14;
+  const H = AXIS_H + ROW_H * 5 + 6;
+  const BIN = comm.meta.grid_step_s || 5;
+  const nb = Math.ceil((tEnd - tStart) / BIN);
+  const reach = {};
+  for (let p = 0; p < 5; p++) reach[`P${p}`] = { direct: new Uint8Array(nb), mesh: new Uint8Array(nb) };
+  for (const l of comm.links) {
+    if (l.state !== "direct" && l.state !== "mesh_route") continue;
+    const i0 = Math.max(0, Math.floor((l.t0 - tStart) / BIN));
+    const i1 = Math.min(nb, Math.ceil((l.t1 - tStart) / BIN));
+    for (const id of [l.a, l.b]) {
+      const r = reach[id];
+      if (!r) continue;
+      const arr = l.state === "direct" ? r.direct : r.mesh;
+      for (let i = i0; i < i1; i++) arr[i] += 1;
+    }
+  }
+  let W = 800;
+  let tNow = tStart;
+  let base = null;
+  const xOf = (t) => LABEL_W + ((t - tStart) / (tEnd - tStart)) * (W - LABEL_W - PAD_R);
+  const css = () => {
+    const st = getComputedStyle(document.documentElement);
+    const v = (n) => st.getPropertyValue(n).trim();
+    return { ink: v("--ink"), ink2: v("--ink2"), muted: v("--muted"), rule: v("--rule"), panel: v("--panel") };
+  };
+
+  function drawBase() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    W = Math.max(host.clientWidth, 320);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.height = `${H}px`;
+    base = document.createElement("canvas");
+    base.width = canvas.width;
+    base.height = canvas.height;
+    const g = base.getContext("2d");
+    g.scale(dpr, dpr);
+    const c = css();
+    g.font = "11px 'IBM Plex Sans', sans-serif";
+    // quarter-hour grid
+    const q = 900;
+    for (let t = Math.ceil(tStart / q) * q; t <= tEnd; t += q) {
+      const x = xOf(t);
+      g.strokeStyle = c.rule;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x + 0.5, AXIS_H - 4);
+      g.lineTo(x + 0.5, H - 4);
+      g.stroke();
+      g.fillStyle = c.muted;
+      g.textAlign = "center";
+      g.fillText(fmtClock(t).slice(0, 5), x, 14);
+    }
+    g.textAlign = "left";
+    for (let p = 0; p < 5; p++) {
+      const y = AXIS_H + p * ROW_H;
+      const color = COLORS[p];
+      for (const sq of sequences.payloads[String(p)].sequences) {
+        const x0 = xOf(sq.start);
+        const w = Math.max(1.5, xOf(sq.end) - x0);
+        g.fillStyle = color;
+        g.globalAlpha = sq.elevator ? 0.6 : 0.24;
+        g.fillRect(x0, y + 5, w, 16);
+        g.globalAlpha = 1;
+        if (w > 38 && !sq.elevator) {
+          g.save();
+          g.beginPath();
+          g.rect(x0, y + 5, w, 16);
+          g.clip();
+          g.fillStyle = c.ink2;
+          g.font = "10px 'IBM Plex Sans', sans-serif";
+          g.fillText(sq.place, x0 + 4, y + 16.5);
+          g.restore();
+        }
+      }
+      const r = reach[`P${p}`];
+      const seqs = sequences.payloads[String(p)].sequences;
+      for (let i = 0; i < nb; i++) {
+        const n = r.direct[i] + r.mesh[i];
+        const tb = tStart + (i + 0.5) * BIN;
+        if (!n || !seqs.some((sq) => tb >= sq.start && tb <= sq.end)) continue;
+        g.fillStyle = c.ink;
+        g.globalAlpha = 0.12 + 0.16 * Math.min(n, 5);
+        const x0 = xOf(tStart + i * BIN);
+        g.fillRect(x0, y + 24, xOf(tStart + (i + 1) * BIN) - x0 + 0.3, 5);
+      }
+      g.globalAlpha = 1;
+    }
+  }
+
+  function draw(t = tNow) {
+    tNow = t;
+    if (!base) drawBase();
+    const dpr = canvas.width / W;
+    const c = css();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(base, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let p = 0; p < 5; p++) {
+      const y = AXIS_H + p * ROW_H;
+      const payload = traj.payloads[String(p)];
+      const pose = livePose(payload.points, t);
+      ctx.fillStyle = COLORS[p];
+      ctx.font = "600 12.5px 'IBM Plex Sans', sans-serif";
+      ctx.fillText(`P${p} ${payload.robot}`, 10, y + 13);
+      ctx.fillStyle = c.muted;
+      ctx.font = "11.5px 'IBM Plex Sans', sans-serif";
+      const where = placeAt(sequences.payloads[String(p)].sequences, t);
+      ctx.fillText(pose ? `${where} · ${pose[3].toFixed(1)} m` : "not recording", 10, y + 28);
+    }
+    const x = xOf(t);
+    ctx.strokeStyle = c.ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, AXIS_H - 6);
+    ctx.lineTo(x, H - 2);
+    ctx.stroke();
+    ctx.fillStyle = c.ink;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, AXIS_H - 10);
+    ctx.lineTo(x + 5, AXIS_H - 10);
+    ctx.lineTo(x, AXIS_H - 3);
+    ctx.fill();
+  }
+
+  let dragging = false;
+  const seekAt = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const u = (e.clientX - rect.left - LABEL_W) / (rect.width - LABEL_W - PAD_R);
+    seek(tStart + Math.min(1, Math.max(0, u)) * (tEnd - tStart));
+  };
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    canvas.setPointerCapture(e.pointerId);
+    seekAt(e);
+  });
+  canvas.addEventListener("pointermove", (e) => dragging && seekAt(e));
+  canvas.addEventListener("pointerup", () => (dragging = false));
+  new ResizeObserver(() => {
+    base = null;
+    draw();
+  }).observe(host);
+  window.addEventListener("neuroam-theme", () => {
+    base = null;
+    draw();
+  });
+  draw(tStart);
+  return { draw };
+}
+
 function initPlayback(traj, sequences, comm) {
   const tStart = Math.min(sequences.t_start, comm.meta.t_start);
   const tEnd = Math.max(sequences.t_end, comm.meta.t_end);
@@ -474,20 +653,11 @@ function initPlayback(traj, sequences, comm) {
   }
 
   const markers = {};
-  const panels = document.getElementById("robotPanels");
-  panels.innerHTML = "";
-
   for (const [pid, payload] of Object.entries(traj.payloads)) {
-    const el = document.createElement("div");
-    el.className = "status-chip";
-    el.style.setProperty("--accent", payload.color);
-    el.innerHTML = `<strong style="color:${payload.color}">P${pid} ${payload.robot}</strong><span data-meta>—</span>`;
-    panels.appendChild(el);
     const mEl = document.createElement("div");
     mEl.style.cssText = `width:12px;height:12px;border-radius:50%;background:${payload.color};border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2)`;
     markers[pid] = {
       marker: new maplibregl.Marker({ element: mEl }).setLngLat([-71.0885, 42.3395]).addTo(map),
-      panel: el,
       points: payload.points,
       color: payload.color,
     };
@@ -561,15 +731,10 @@ function initPlayback(traj, sequences, comm) {
     if (map.isStyleLoaded()) {
       ensureLayers();
       for (const [pid, state] of Object.entries(markers)) {
-        const pose = interpolatePose(state.points, tNow);
-        const seqs = sequences.payloads[pid].sequences;
-        if (pose) {
-          state.marker.setLngLat([pose[2], pose[1]]);
-          state.panel.querySelector("[data-meta]").textContent =
-            `${placeAt(seqs, tNow)} · ${pose[3].toFixed(1)} m`;
-        } else {
-          state.panel.querySelector("[data-meta]").textContent = "outside span";
-        }
+        // Robots that are not recording at this time are hidden.
+        const pose = livePose(state.points, tNow);
+        state.marker.getElement().style.display = pose ? "" : "none";
+        if (pose) state.marker.setLngLat([pose[2], pose[1]]);
         const src = map.getSource(`trail-${pid}`);
         if (src) {
           src.setData({
@@ -580,13 +745,17 @@ function initPlayback(traj, sequences, comm) {
       }
     }
     drawLinkGraph(comm, tNow);
+    timeline.draw(tNow);
     window.dispatchEvent(new CustomEvent("neuroam-time", { detail: tNow }));
   }
+
+  const timeline = initTimeline(traj, sequences, comm, tStart, tEnd, (tNew) => update(tNew));
 
   map.on("load", () => {
     update(tStart);
     frameCampus();
   });
+  new ResizeObserver(() => map.resize()).observe(document.getElementById("map"));
   document.getElementById("mapReset")?.addEventListener("click", () => frameCampus());
   document.getElementById("timeSlider").addEventListener("input", (e) => {
     const u = Number(e.target.value) / 1000;
@@ -1278,14 +1447,21 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
   }
   // Home view from the south, looking north, as the 2D map beside it is drawn (map south (-n) in scene coordinates
   // is (-n.x, +n.y), since scene z = -map y).
-  const back = reach * 1.35;
-  home.set(-north[0] * back, reach * 0.62, north[1] * back);
+  // Narrow panes move the camera back, so the whole campus stays in the narrower horizontal field of view.
+  let moved = false;
+  function setHome() {
+    const k = Math.max(1, 1.3 / Math.max(camera.aspect, 0.3));
+    const back = reach * 1.35 * k;
+    home.set(-north[0] * back, reach * 0.62 * k, north[1] * back);
+  }
+  setHome();
   camera.position.copy(home);
   camera.near = Math.max(0.5, reach / 500);
   camera.far = reach * 8;
   camera.updateProjectionMatrix();
   controls.target.set(0, 0, 0);
   controls.update();
+  controls.addEventListener("start", () => (moved = true));
 
   function resetView() {
     camera.position.copy(home);
@@ -1348,13 +1524,9 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
 
   function setTime(tNow) {
     for (const [pid, state] of Object.entries(lineGroups)) {
-      const pose = interpolatePose(state.points, tNow);
-      if (!pose) {
-        markers[pid].visible = false;
-        continue;
-      }
-      markers[pid].visible = true;
-      markers[pid].position.set(...toScene(pose));
+      const pose = livePose(state.points, tNow);
+      markers[pid].visible = !!pose;
+      if (pose) markers[pid].position.set(...toScene(pose));
       for (const run of state.liveLines) {
         let count = 0;
         for (const p of run.points) {
@@ -1373,11 +1545,14 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
     const h = Math.max(host.clientHeight, 1);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    setHome();
+    if (!moved) resetView();
     renderer.setSize(w, h, false);
     for (const mat of lineMaterials) mat.resolution.set(w, h);
   }
   resize();
   window.addEventListener("resize", resize);
+  new ResizeObserver(resize).observe(host);
 
   (function loop() {
     requestAnimationFrame(loop);
