@@ -52,73 +52,6 @@ def place(name: str) -> str:
     return "Start area"
 
 
-def load_georef():
-    return json.loads((COMM / "georef.json").read_text())
-
-
-def xy_to_ll(x, y, geo):
-    R, t, K = geo["R"], geo["t"], geo["K"]
-    mx = K * (R[0][0] * x + R[0][1] * y) + t[0]
-    my = K * (R[1][0] * x + R[1][1] * y) + t[1]
-    lon = mx / 20037508.34 * 180.0
-    lat = math.degrees(math.atan(math.sinh(my / 20037508.34 * math.pi)))
-    return lat, lon
-
-
-def load_tum(path: Path):
-    rows = []
-    with path.open() as f:
-        for line in f:
-            if not line.strip() or line.startswith("#"):
-                continue
-            p = line.split()
-            rows.append(
-                (
-                    float(p[0]),
-                    float(p[1]),
-                    float(p[2]),
-                    float(p[3]),
-                )
-            )
-    return rows
-
-
-def downsample(rows, dt=1.0):
-    if not rows:
-        return []
-    out = [rows[0]]
-    last = rows[0][0]
-    for r in rows[1:]:
-        if r[0] - last >= dt:
-            out.append(r)
-            last = r[0]
-    if out[-1][0] != rows[-1][0]:
-        out.append(rows[-1])
-    return out
-
-
-def build_trajectories(geo):
-    payloads = {}
-    for p in range(5):
-        folder = RELEASE / f"payload{p}" / "ground_truth" / "merged"
-        files = sorted(folder.glob("*.tum"))
-        points = []
-        for fp in files:
-            rows = downsample(load_tum(fp), dt=1.0)
-            for t, x, y, z in rows:
-                lat, lon = xy_to_ll(x, y, geo)
-                points.append([round(t, 3), round(lat, 6), round(lon, 6), round(z, 3)])
-        points.sort(key=lambda r: r[0])
-        payloads[str(p)] = {
-            "robot": ROBOT[p],
-            "color": PCOLOR[p],
-            "lidar": LIDAR[p],
-            "points": points,
-        }
-        print(f"P{p} traj points {len(points)}")
-    return payloads
-
-
 def build_sequences():
     stats = json.loads((PAPER_SCRIPTS / "out" / "dataset_stats.json").read_text())
     payloads = {}
@@ -411,10 +344,7 @@ def write_json(name: str, obj):
 
 
 def main():
-    geo = load_georef()
-    traj = build_trajectories(geo)
-    write_json("trajectories.json", {"georef_note": "2D similarity from P2 GNSS; ~5 m median residual", "payloads": traj})
-
+    # trajectories.json (every ground-truth pose, with the georeference) is written by tools/build_trajectories.py.
     seq = build_sequences()
     write_json("sequences.json", seq)
 

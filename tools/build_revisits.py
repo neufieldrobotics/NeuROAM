@@ -5,14 +5,14 @@ Reads the release's revisit lists (payloadN/ground_truth/payloadN_revisits.csv, 
 103 inter-robot revisits, written by paper_scripts/export_gt_revisits.py) and the release ground truth
 (payloadN/ground_truth/merged/*.tum). For each revisit it stores:
 
-  - the later pass, the stretch of the revisiting robot between start_s and end_s;
-  - the earlier pass: the partner robot's ground truth between partner_start_s and partner_end_s, kept only where it
-    lies within the revisit thresholds (5 m horizontally, 1.5 m vertically) of the later pass, since that time span
-    can include parts of the partner's path that are not retraced;
+  - the later pass, as the time span of the revisiting robot's ground truth between start_s and end_s;
+  - the earlier pass, as the time spans of the partner robot's ground truth between partner_start_s and partner_end_s
+    that lie within the revisit thresholds (5 m horizontally, 1.5 m vertically) of the later pass, since that time
+    span can include parts of the partner's path that are not retraced;
   - the CSV's own point for the revisit (x_m, y_m, z_m), the sequences, the length and the visual flag.
 
-Paths are resampled every RESAMPLE_M metres and rounded to 0.1 m, which is plenty for display. Positions stay in the ground-truth frame,
-the frame of trajectories_3d.json.
+The passes are stored as times, not points: the page draws them from the full-rate ground truth in trajectories.json
+(tools/build_trajectories.py), so they follow the path exactly. Times are rounded to 10 ms, as in that file.
 
     python3 tools/build_revisits.py [--release /media/thor/NeuROAM/NeuROAM_2025_11_19]
 """
@@ -30,7 +30,6 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "static" / "data" / "revisits.json"
 H_M = 5.0          # revisit thresholds of the paper (Sec. 3.3)
 V_M = 1.5
-RESAMPLE_M = 2.0
 
 
 def load_gt(release: Path, p: int) -> tuple[np.ndarray, np.ndarray]:
@@ -44,17 +43,6 @@ def load_gt(release: Path, p: int) -> tuple[np.ndarray, np.ndarray]:
     return a[:, 0], a[:, 1:4]
 
 
-def resample(xyz: np.ndarray, step: float = RESAMPLE_M) -> np.ndarray:
-    """Points every `step` metres along the path, with both ends kept."""
-    if len(xyz) < 2:
-        return xyz
-    d = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(xyz, axis=0), axis=1))])
-    if d[-1] < step:
-        return xyz[[0, -1]]
-    s = np.append(np.arange(0.0, d[-1], step), d[-1])
-    return np.stack([np.interp(s, d, xyz[:, k]) for k in range(3)], axis=1)
-
-
 def runs(mask: np.ndarray) -> list[tuple[int, int]]:
     """[start, end) index ranges where mask is True."""
     m = np.concatenate([[False], mask, [False]]).astype(int)
@@ -62,8 +50,9 @@ def runs(mask: np.ndarray) -> list[tuple[int, int]]:
     return list(zip(edges[::2], edges[1::2]))
 
 
-def rounded(xyz: np.ndarray) -> list[list[float]]:
-    return np.round(xyz, 1).tolist()
+def span(t: np.ndarray) -> list[float]:
+    """[first, last] time of a stretch, rounded to 10 ms like the page's trajectories."""
+    return [round(float(t[0]), 2), round(float(t[-1]), 2)]
 
 
 def main() -> None:
@@ -79,15 +68,17 @@ def main() -> None:
         for r in rows:
             q = int(r["partner_payload"])
             t, xyz = gt[p]
-            later = xyz[(t >= float(r["start_s"]) - 1e-3) & (t <= float(r["end_s"]) + 1e-3)]
+            m = (t >= float(r["start_s"]) - 1e-3) & (t <= float(r["end_s"]) + 1e-3)
+            later, t_later = xyz[m], t[m]
             tq, xq = gt[q]
-            cand = xq[(tq >= float(r["partner_start_s"]) - 1e-3) & (tq <= float(r["partner_end_s"]) + 1e-3)]
+            mq = (tq >= float(r["partner_start_s"]) - 1e-3) & (tq <= float(r["partner_end_s"]) + 1e-3)
+            cand, t_cand = xq[mq], tq[mq]
             earlier = []
             if len(later) and len(cand):
                 dh = np.linalg.norm(cand[:, None, :2] - later[None, :, :2], axis=2)
                 dv = np.abs(cand[:, None, 2] - later[None, :, 2])
                 near = ((dh <= H_M) & (dv <= V_M)).any(axis=1)
-                earlier = [rounded(resample(cand[a:b])) for a, b in runs(near) if b - a >= 1]
+                earlier = [span(t_cand[a:b]) for a, b in runs(near) if b - a >= 1]
             out.append({
                 "id": r["revisit_id"],
                 "kind": r["kind"],
@@ -98,7 +89,7 @@ def main() -> None:
                 "at": [float(r["x_m"]), float(r["y_m"]), float(r["z_m"])],
                 "seq": r["sequences"].split(";"),
                 "partner_seq": r["partner_sequences"].split(";"),
-                "later": rounded(resample(later)),
+                "later": span(t_later),
                 "earlier": earlier,
             })
     intra = sum(r["kind"] == "intra" for r in out)

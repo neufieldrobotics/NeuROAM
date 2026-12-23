@@ -3,7 +3,7 @@
 
 An oblique view of the campus point cloud (static/cloud/campus_xyz_u16.bin, from build_cloud.py), seen from the
 south-west, in soft greys shaded by height above the ground, with the five ground-truth paths
-(static/data/trajectories_3d.json) drawn faintly over it in muted payload colours, so they do not compete with the
+(static/data/trajectories.json, every pose) drawn faintly over it in muted payload colours, so they do not compete with the
 title. Each image is drawn on its theme's page colour (--surface in site.css), which keeps the file small; the page
 fades it further with CSS.
 
@@ -80,7 +80,7 @@ def main() -> None:
 
     xyz, meta = load_cloud()
     a, b, c = meta["ground_plane"]
-    traj = json.loads((DATA / "trajectories_3d.json").read_text())["payloads"]
+    traj = json.loads((DATA / "trajectories.json").read_text())["payloads"]
     all_xy = np.array([p[1:3] for pl in traj.values() for p in pl["points"]])
     origin = all_xy.mean(axis=0)
     east = np.array([NORTH[1], -NORTH[0]])

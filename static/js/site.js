@@ -73,6 +73,35 @@ async function loadJSON(path) {
   return res.json();
 }
 
+// trajectories.json holds every ground-truth pose in the campus map frame, [t, x, y, z]. The 2D map takes the same
+// poses as [t, lat, lon, z], placed with the georeference stored in the file: Web Mercator metres = K * R (x, y) + t.
+function geoTrajectories(traj) {
+  const { R, t: [tx, ty], K } = traj.georef;
+  const E = 20037508.34;
+  const payloads = {};
+  for (const [pid, payload] of Object.entries(traj.payloads)) {
+    const points = payload.points.map(([t, x, y, z]) => {
+      const mx = K * (R[0][0] * x + R[0][1] * y) + tx;
+      const my = K * (R[1][0] * x + R[1][1] * y) + ty;
+      return [t, (Math.atan(Math.sinh((my / E) * Math.PI)) * 180) / Math.PI, (mx / E) * 180, z];
+    });
+    payloads[pid] = { ...payload, points };
+  }
+  return { payloads };
+}
+
+// Index of the first point later than t (points sorted by time).
+function countUpTo(points, t) {
+  let lo = 0;
+  let hi = points.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid][0] <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 function fmtClock(t) {
   const d = new Date(t * 1000);
   return (
@@ -396,21 +425,41 @@ function campusRing(traj) {
   return ring;
 }
 
-function splitTrail(points, tNow) {
-  const segs = [];
-  let cur = [];
-  let prevT = null;
-  for (const p of points) {
-    if (tNow != null && p[0] > tNow) break;
-    if (prevT != null && p[0] - prevT > TRAIL_GAP_S) {
-      if (cur.length > 1) segs.push(cur);
-      cur = [];
+// A robot's path on the 2D map: its [lon, lat] coordinates and the index ranges between recording gaps, computed
+// once. The live trail is cut from them by time and ends at the interpolated pose.
+function mapPath(points) {
+  const ll = points.map((p) => [p[2], p[1]]);
+  const runs = [];
+  let start = 0;
+  for (let i = 1; i <= points.length; i++) {
+    if (i === points.length || points[i][0] - points[i - 1][0] > TRAIL_GAP_S) {
+      runs.push([start, i]);
+      start = i;
     }
-    cur.push([p[2], p[1]]);
-    prevT = p[0];
   }
-  if (cur.length > 1) segs.push(cur);
-  return segs;
+  return { points, ll, runs };
+}
+
+function pathRuns(path) {
+  return path.runs.filter(([a, b]) => b - a > 1).map(([a, b]) => path.ll.slice(a, b));
+}
+
+// The live trail on the 2D map is the robot's full path cut into pieces of TRAIL_PIECE poses, sent to the map once
+// and switched on with feature state as the clock passes them. Moving the clock then only flips the pieces it
+// crosses and resends the piece in progress (up to the interpolated pose), not the whole path.
+const TRAIL_PIECE = 50;
+function trailPieces(path) {
+  const features = [];
+  const pieces = [];
+  for (const [a, b] of path.runs) {
+    for (let i = a; i < b - 1; i += TRAIL_PIECE) {
+      const j = Math.min(i + TRAIL_PIECE, b - 1);
+      features.push({ type: "Feature", id: pieces.length, properties: {},
+        geometry: { type: "LineString", coordinates: path.ll.slice(i, j + 1) } });
+      pieces.push({ first: i, last: j, t0: path.points[i][0], t1: path.points[j][0] });
+    }
+  }
+  return { features, pieces };
 }
 
 // Timeline under the maps: one row per robot with its recorded sequences (labelled with the place) and a strip of
@@ -611,9 +660,11 @@ function initPlayback(traj, sequences, comm) {
     mEl.style.cssText = `width:12px;height:12px;border-radius:50%;background:${payload.color};border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2)`;
     markers[pid] = {
       marker: new maplibregl.Marker({ element: mEl }).setLngLat([-71.0885, 42.3395]).addTo(map),
-      points: payload.points,
+      path: mapPath(payload.points),
       color: payload.color,
+      on: 0, // pieces switched on, always a prefix since pieces run in time order
     };
+    markers[pid].trail = trailPieces(markers[pid].path);
   }
 
   function ensureLayers() {
@@ -651,7 +702,7 @@ function initPlayback(traj, sequences, comm) {
           type: "geojson",
           data: {
             type: "Feature",
-            geometry: { type: "MultiLineString", coordinates: splitTrail(payload.points) },
+            geometry: { type: "MultiLineString", coordinates: pathRuns(markers[pid].path) },
           },
         });
         map.addLayer({
@@ -662,14 +713,25 @@ function initPlayback(traj, sequences, comm) {
         });
       }
       if (!map.getSource(liveId)) {
-        map.addSource(liveId, {
-          type: "geojson",
-          data: { type: "Feature", geometry: { type: "MultiLineString", coordinates: [] } },
-        });
+        map.addSource(liveId, { type: "geojson", data: { type: "FeatureCollection", features: markers[pid].trail.features } });
         map.addLayer({
           id: liveId,
           type: "line",
           source: liveId,
+          paint: {
+            "line-color": payload.color,
+            "line-width": 3,
+            "line-opacity": ["case", ["boolean", ["feature-state", "on"], false], 0.92, 0],
+          },
+        });
+        markers[pid].on = 0;
+      }
+      if (!map.getSource(`head-${pid}`)) {
+        map.addSource(`head-${pid}`, { type: "geojson", data: { type: "Feature", geometry: { type: "LineString", coordinates: [] } } });
+        map.addLayer({
+          id: `head-${pid}`,
+          type: "line",
+          source: `head-${pid}`,
           paint: { "line-color": payload.color, "line-width": 3, "line-opacity": 0.92 },
         });
       }
@@ -685,16 +747,29 @@ function initPlayback(traj, sequences, comm) {
       ensureLayers();
       for (const [pid, state] of Object.entries(markers)) {
         // Robots that are not recording at this time are hidden.
-        const pose = livePose(state.points, tNow);
+        const pose = livePose(state.path.points, tNow);
         state.marker.getElement().style.display = pose ? "" : "none";
         if (pose) state.marker.setLngLat([pose[2], pose[1]]);
-        const src = map.getSource(`trail-${pid}`);
-        if (src) {
-          src.setData({
-            type: "Feature",
-            geometry: { type: "MultiLineString", coordinates: splitTrail(state.points, tNow) },
-          });
+        const { pieces } = state.trail;
+        let k = 0;
+        for (let hi = pieces.length; k < hi; ) {
+          const mid = (k + hi) >> 1;
+          if (pieces[mid].t1 <= tNow) k = mid + 1;
+          else hi = mid;
         }
+        for (let i = state.on; i < k; i++) map.setFeatureState({ source: `trail-${pid}`, id: i }, { on: true });
+        for (let i = k; i < state.on; i++) map.setFeatureState({ source: `trail-${pid}`, id: i }, { on: false });
+        state.on = k;
+        const piece = pieces[k];
+        let head = [];
+        if (piece && piece.t0 <= tNow) {
+          head = state.path.ll.slice(piece.first, countUpTo(state.path.points, tNow));
+          if (pose) head.push([pose[2], pose[1]]);
+        }
+        map.getSource(`head-${pid}`)?.setData({
+          type: "Feature",
+          geometry: { type: "LineString", coordinates: head.length > 1 ? head : [] },
+        });
       }
     }
     drawLinkGraph(comm, tNow);
@@ -1323,32 +1398,15 @@ async function initCloud() {
   }
 }
 
-// Direction of north in the ground-truth map frame, as a unit (x, y) vector: the rotation that best carries the
-// map-frame paths onto their georeferenced copies in trajectories.json (paired by timestamp).
-function mapNorth(traj, traj3d) {
-  const pairs = [];
-  for (const [pid, payload] of Object.entries(traj3d.payloads)) {
-    const geo = new Map((traj.payloads[pid]?.points || []).map((p) => [p[0].toFixed(1), p]));
-    for (const q of payload.points) {
-      const g = geo.get(q[0].toFixed(1));
-      if (g) pairs.push([q[1], q[2], g[2], g[1]]); // x, y, lon, lat
-    }
-  }
-  if (pairs.length < 10) return [0, 1];
-  const mean = [0, 1, 2, 3].map((k) => pairs.reduce((s, p) => s + p[k], 0) / pairs.length);
-  const kx = 111320 * Math.cos(THREE.MathUtils.degToRad(mean[3]));
-  let dot = 0;
-  let cross = 0;
-  for (const [x, y, lon, lat] of pairs) {
-    const X = x - mean[0];
-    const Y = y - mean[1];
-    const E = (lon - mean[2]) * kx;
-    const N = (lat - mean[3]) * 110540;
-    dot += X * E + Y * N;
-    cross += X * N - Y * E;
-  }
-  const theta = Math.atan2(cross, dot); // map frame -> east/north
-  return [Math.sin(theta), Math.cos(theta)];
+// Direction of north in the ground-truth map frame, as a unit (x, y) vector: the map-frame direction that the
+// georeference carries onto north (R^-1 (0, 1)).
+function mapNorth(traj) {
+  const R = traj.georef?.R;
+  if (!R) return [0, 1];
+  const det = R[0][0] * R[1][1] - R[0][1] * R[1][0];
+  const v = [-R[0][1] / det, R[0][0] / det];
+  const len = Math.hypot(v[0], v[1]);
+  return [v[0] / len, v[1] / len];
 }
 
 function initMap3D(traj3d, groundPlane, north = [0, 1]) {
@@ -1458,9 +1516,14 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
     const liveLines = runs.map((segment) => {
       const flat = [];
       for (const p of segment) flat.push(...toScene(p));
+      // The coloured trail runs over the same points as the grey path: the grey writes no depth and is drawn first,
+      // so it never shows through the trail.
       const gtLine = makeStroke(flat, GT_COLOR, 2, 0.55);
+      gtLine.material.depthWrite = false;
       scene.add(gtLine);
       const liveLine = makeStroke(flat, payload.color, 3.5, 1);
+      liveLine.material.transparent = true;
+      liveLine.renderOrder = 1;
       liveLine.geometry.instanceCount = 0;
       scene.add(liveLine);
       return { points: segment, liveLine };
@@ -1481,12 +1544,7 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
       markers[pid].visible = !!pose;
       if (pose) markers[pid].position.set(...toScene(pose));
       for (const run of state.liveLines) {
-        let count = 0;
-        for (const p of run.points) {
-          if (p[0] > tNow) break;
-          count += 1;
-        }
-        run.liveLine.geometry.instanceCount = Math.max(0, count - 1);
+        run.liveLine.geometry.instanceCount = Math.max(0, countUpTo(run.points, tNow) - 1);
       }
     }
   }
@@ -1677,7 +1735,11 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
     let run = [];
     let prevT = null;
     const flush = () => {
-      if (run.length >= 6) scene.add(stroke(run, GT_COLOR, 1.2, 0.45));
+      if (run.length >= 6) {
+        const line = stroke(run, GT_COLOR, 1.2, 0.45);
+        line.material.depthWrite = false; // never shows through the highlighted passes drawn over it
+        scene.add(line);
+      }
       run = [];
     };
     for (const p of payload.points) {
@@ -1798,7 +1860,15 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
   const highlight = new THREE.Group();
   highlight.renderOrder = 1;
   scene.add(highlight);
-  const flatOf = (pts) => pts.flatMap((q) => toScene(...q));
+  // A pass is a time span of one robot's ground truth, drawn from its full-rate poses.
+  const passFlat = (pid, [t0, t1]) => {
+    const pts = traj3d.payloads[String(pid)].points;
+    const flat = [];
+    for (let i = countUpTo(pts, t0 - 0.005); i < pts.length && pts[i][0] <= t1 + 0.005; i++) {
+      flat.push(...toScene(pts[i][1], pts[i][2], pts[i][3]));
+    }
+    return flat;
+  };
 
   const info = document.getElementById("revisitInfo");
   const intra = items.filter((r) => r.kind === "intra").length;
@@ -1837,10 +1907,12 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
     }
     if (selected >= 0) {
       const r = items[selected];
-      for (const run of r.earlier) {
-        if (run.length >= 2) highlight.add(stroke(flatOf(run), COLORS[r.q], 4, 0.9, r.kind === "intra"));
+      for (const span of r.earlier) {
+        const flat = passFlat(r.q, span);
+        if (flat.length >= 6) highlight.add(stroke(flat, COLORS[r.q], 4, 0.9, r.kind === "intra"));
       }
-      if (r.later.length >= 2) highlight.add(stroke(flatOf(r.later), COLORS[r.p], 4.5, 1));
+      const later = passFlat(r.p, r.later);
+      if (later.length >= 6) highlight.add(stroke(later, COLORS[r.p], 4.5, 1));
     }
     info.innerHTML = describe();
     matrix.querySelectorAll("button").forEach((b) => {
@@ -1964,24 +2036,25 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
 async function main() {
   initTheme();
   initHeroParallax();
-  const [platforms, traj, sequences, comm, sceneClips, hardClips, traj3d, cloudMeta, revisits] = await Promise.all([
+  const [platforms, traj3d, sequences, comm, sceneClips, hardClips, cloudMeta, revisits] = await Promise.all([
     loadJSON("static/data/platforms.json"),
-    loadJSON("static/data/trajectories.json"),
+    loadJSON("static/data/trajectories.json?v=2"),
     loadJSON("static/data/sequences.json"),
     loadJSON("static/data/comm.json"),
     loadJSON("static/data/scene_clips.json?v=1"),
     loadJSON("static/data/hard_clips.json?v=1"),
-    loadJSON("static/data/trajectories_3d.json"),
     loadJSON("static/cloud/campus_meta.json?v=3").catch(() => ({})),
-    loadJSON("static/data/revisits.json?v=1").catch(() => null),
+    loadJSON("static/data/revisits.json?v=2").catch(() => null),
   ]);
+  const traj = geoTrajectories(traj3d);
+  const north = mapNorth(traj3d);
 
   const steps = [
     ["overview", () => renderOverview(platforms)],
     ["playback", () => initPlayback(traj, sequences, comm)],
-    ["map3d", () => initMap3D(traj3d, cloudMeta.ground_plane, mapNorth(traj, traj3d))],
+    ["map3d", () => initMap3D(traj3d, cloudMeta.ground_plane, north)],
     ["cloud", () => initCloud()],
-    ["revisits", () => initRevisits(revisits, traj3d, cloudMeta.ground_plane, mapNorth(traj, traj3d))],
+    ["revisits", () => initRevisits(revisits, traj3d, cloudMeta.ground_plane, north)],
     ["cad", () => initCAD()],
     ["scenes", () => initScenes(sceneClips, hardClips)],
   ];
