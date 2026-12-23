@@ -989,6 +989,52 @@ const CLOUD_POINT_M = 0.4;
 const CLOUD_MIN_PX = 1.5;
 const CLOUD_MAX_PX = 9;
 
+// Viridis as a degree-6 polynomial per channel (fit to matplotlib's table), shared by the point shader and the
+// legend. The colour scale starts at CLOUD_COLOR_LO, skipping viridis' darkest purple, which is lost on dark.
+const VIRIDIS = [
+  [0.2777, 0.0054, 0.3341],
+  [0.105, 1.4046, 1.3846],
+  [-0.3309, 0.2148, 0.0951],
+  [-4.6342, -5.7991, -19.3324],
+  [6.2283, 14.1799, 56.6906],
+  [4.7764, -13.7451, -65.353],
+  [-5.4355, 4.6459, 26.3124],
+];
+const CLOUD_COLOR_LO = 0.15;
+
+function viridisCss(t) {
+  const rgb = [0, 1, 2].map((k) => {
+    let v = 0;
+    for (let i = VIRIDIS.length - 1; i >= 0; i--) v = v * t + VIRIDIS[i][k];
+    return Math.round(255 * Math.min(Math.max(v, 0), 1));
+  });
+  return `rgb(${rgb.join(",")})`;
+}
+
+// Height legend: the shader's colour ramp from the bottom to the top of the colour range, ticked every 10 m.
+function initCloudLegend([lo, hi]) {
+  const legend = document.getElementById("cloudLegend");
+  if (!legend) return;
+  const stops = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    stops.push(`${viridisCss(CLOUD_COLOR_LO + (1 - CLOUD_COLOR_LO) * t)} ${(100 * t).toFixed(2)}%`);
+  }
+  legend.querySelector(".cloud-legend-bar").style.background = `linear-gradient(to right, ${stops.join(", ")})`;
+  const ticks = legend.querySelector(".cloud-legend-ticks");
+  ticks.replaceChildren();
+  for (let v = Math.ceil(lo / 10) * 10; v <= hi + 1e-6; v += 10) {
+    const tick = document.createElement("span");
+    const at = (100 * (v - lo)) / (hi - lo);
+    tick.style.left = `${at}%`;
+    if (at < 1) tick.className = "at-start";
+    else if (at > 99) tick.className = "at-end";
+    tick.textContent = v + 10 > hi + 1e-6 ? `${v} m` : `${v}`;
+    ticks.appendChild(tick);
+  }
+  legend.hidden = false;
+}
+
 async function initCloud() {
   const host = document.getElementById("cloudView");
   const status = document.getElementById("cloudStatus");
@@ -1023,29 +1069,29 @@ async function initCloud() {
   });
 
   // Points are drawn as small shaded spheres (as with PyVista's render_points_as_spheres): each sprite is lit as
-  // a ball from the upper left, which gives the map its depth without outlines. Colour is height (viridis).
+  // a ball from the upper left, which gives the map its depth without outlines. Colour is height above the
+  // ground (viridis), read from the levelled world frame, so the legend can give it in metres.
   const pointMat = new THREE.ShaderMaterial({
     uniforms: {
       uSize: { value: CLOUD_POINT_M },
       uScale: { value: 1 },
       uMinPx: { value: CLOUD_MIN_PX * dpr },
       uMaxPx: { value: CLOUD_MAX_PX * dpr },
-      uZ: { value: new THREE.Vector2(0, 1) },
+      uH: { value: new THREE.Vector2(0, 30) },
     },
     vertexShader: `
       uniform float uSize, uScale, uMinPx, uMaxPx;
-      uniform vec2 uZ;
+      uniform vec2 uH;
       varying vec3 vColor;
       vec3 viridis(float t) {
-        const vec3 c0 = vec3(0.2777, 0.0054, 0.3341), c1 = vec3(0.1050, 1.4046, 1.3846),
-          c2 = vec3(-0.3309, 0.2148, 0.0951), c3 = vec3(-4.6342, -5.7991, -19.3324),
-          c4 = vec3(6.2283, 14.1799, 56.6906), c5 = vec3(4.7764, -13.7451, -65.3530),
-          c6 = vec3(-5.4355, 4.6459, 26.3124);
+        const vec3 c0 = vec3(${VIRIDIS[0]}), c1 = vec3(${VIRIDIS[1]}), c2 = vec3(${VIRIDIS[2]}),
+          c3 = vec3(${VIRIDIS[3]}), c4 = vec3(${VIRIDIS[4]}), c5 = vec3(${VIRIDIS[5]}), c6 = vec3(${VIRIDIS[6]});
         return c0 + t * (c1 + t * (c2 + t * (c3 + t * (c4 + t * (c5 + t * c6)))));
       }
       void main() {
-        float t = clamp((position.z - uZ.x) / (uZ.y - uZ.x), 0.0, 1.0);
-        vColor = viridis(0.15 + 0.85 * t);
+        float h = (modelMatrix * vec4(position, 1.0)).y;
+        float t = clamp((h - uH.x) / (uH.y - uH.x), 0.0, 1.0);
+        vColor = viridis(${CLOUD_COLOR_LO.toFixed(2)} + ${(1 - CLOUD_COLOR_LO).toFixed(2)} * t);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = clamp(uSize * uScale / -mv.z, uMinPx, uMaxPx);
@@ -1084,7 +1130,7 @@ async function initCloud() {
   })();
 
   try {
-    const meta = await loadJSON("static/cloud/campus_meta.json?v=2");
+    const meta = await loadJSON("static/cloud/campus_meta.json?v=3");
     if (status) status.textContent = `Loading ${meta.count.toLocaleString()} points…`;
     const res = await fetch("static/cloud/campus_xyz_u16.bin?v=2");
     if (!res.ok) throw new Error("campus_xyz_u16.bin");
@@ -1100,14 +1146,25 @@ async function initCloud() {
     points.frustumCulled = false;
     points.scale.copy(range);
     points.position.copy(lo);
-    pointMat.uniforms.uZ.value.set((meta.z_color[0] - lo.z) / range.z, (meta.z_color[1] - lo.z) / range.z);
     const mapFrame = new THREE.Group();
     mapFrame.rotation.x = -Math.PI / 2;
     mapFrame.add(points);
-    scene.add(mapFrame);
-
+    // The map's frame is tilted about 1.6 degrees from gravity. Level it with the fitted ground plane
+    // z = a x + b y + c: turn the plane's normal to vertical and drop the plane to y = 0, so that world y is
+    // height above the ground.
     const toView = (v) => new THREE.Vector3(v[0], v[2], -v[1]);
-    const center = toView(meta.mean);
+    const [ga, gb, gc] = meta.ground_plane;
+    const gn = Math.hypot(ga, gb, 1);
+    const level = new THREE.Group();
+    level.quaternion.setFromUnitVectors(toView([-ga / gn, -gb / gn, 1 / gn]), new THREE.Vector3(0, 1, 0));
+    level.position.y = -gc / gn;
+    level.add(mapFrame);
+    scene.add(level);
+    level.updateMatrixWorld(true);
+    pointMat.uniforms.uH.value.set(...meta.height_color);
+    initCloudLegend(meta.height_color);
+
+    const center = level.localToWorld(toView(meta.mean));
     const span = meta.view_span;
     camera.near = 0.5;
     camera.far = span * 6;
@@ -1135,7 +1192,7 @@ async function initCloud() {
     const millions = (meta.source_points / 1e6).toFixed(0);
     const note = document.getElementById("cloudNote");
     if (note) {
-      note.textContent = `${meta.count.toLocaleString()} points at ${meta.voxel_m} m from the ${millions} million of the reference map, outliers removed. Colour is height. Drag to orbit, right-drag to pan, scroll to zoom.`;
+      note.textContent = `${meta.count.toLocaleString()} points at ${meta.voxel_m} m from the ${millions} million of the reference map, outliers removed. Colour is height above the ground. Drag to orbit, right-drag to pan, scroll to zoom.`;
     }
     if (status) status.hidden = true;
   } catch (err) {

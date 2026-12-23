@@ -9,8 +9,14 @@ Reads every point of campus_reference_map/merged.pcd (binary PCD, x y z rgb floa
 4. thins the result to 0.3 m voxels for the web, each voxel at the count-weighted mean of its points.
 
 Writes static/cloud/campus_xyz_u16.bin (x y z as little-endian uint16, quantized over the bounding box,
-about 5 mm steps) and static/cloud/campus_meta.json (bounding box, point counts, the height range used for
-colour, the mean point and robust extent for the home view). The page computes colour from height, so no colour file is stored.
+about 5 mm steps) and static/cloud/campus_meta.json (bounding box, point counts, the ground plane and height
+range used for colour, the mean point and robust extent for the home view). The page computes colour from
+height, so no colour file is stored.
+
+The map's frame is not level: its z axis is tilted about 1.6 degrees from gravity, so the ground climbs
+about 15 m across campus. The script fits a plane to the ground (the lowest points of each 10 m cell, refit
+without the cells that sit well above it) and stores it; the page levels the map with it for display, so
+that colour is height above the ground. The stored points stay in the map's own frame.
 
 Needs numpy and open3d. Peak memory is about 15 GB:
 
@@ -34,6 +40,11 @@ SOR_NEIGHBOURS = 20
 SOR_STD = 2.0
 WEB_VOXEL_M = 0.3
 CHUNK = 20_000_000
+GROUND_CELL_M = 10.0
+GROUND_PCT = 3          # ground height of a cell = this percentile of its z
+GROUND_MIN_POINTS = 100
+GROUND_ABOVE_M = 1.0    # cells further above the plane than this are dropped from the refit
+COLOR_STEP_M = 5        # top of the colour range = 98th height percentile, rounded up to this step
 
 
 def read_pcd(path: Path) -> np.ndarray:
@@ -86,6 +97,28 @@ def thin(xyz: np.ndarray, weight: np.ndarray, size: float) -> np.ndarray:
     return np.stack([np.bincount(inv, weights=xyz[:, k] * weight) for k in range(3)], 1) / w[:, None]
 
 
+def fit_ground_plane(xyz: np.ndarray) -> np.ndarray:
+    """(a, b, c) of the ground plane z = a x + b y + c, robust to roofs and canopy."""
+    ij = np.floor((xyz[:, :2] - xyz[:, :2].min(0)) / GROUND_CELL_M).astype(np.int64)
+    key = ij[:, 0] * 1_000_000 + ij[:, 1]
+    order = np.argsort(key, kind="stable")
+    _, start, cnt = np.unique(key[order], return_index=True, return_counts=True)
+    rows = []
+    for s, c in zip(start, cnt):
+        if c < GROUND_MIN_POINTS:
+            continue
+        cell = xyz[order[s:s + c]]
+        zg = np.percentile(cell[:, 2], GROUND_PCT)
+        rows.append((*cell[cell[:, 2] <= zg + 0.3, :2].mean(0), zg))
+    r = np.array(rows)
+    design = np.c_[r[:, :2], np.ones(len(r))]
+    keep = np.ones(len(r), bool)
+    for _ in range(4):
+        coef = np.linalg.lstsq(design[keep], r[keep, 2], rcond=None)[0]
+        keep = r[:, 2] - design @ coef < GROUND_ABOVE_M
+    return coef
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--pcd", type=Path, required=True, help="campus_reference_map/merged.pcd")
@@ -112,7 +145,11 @@ def main() -> None:
     q = np.round((web - lo) / (hi - lo) * 65535).astype("<u2")
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "campus_xyz_u16.bin").write_bytes(q.tobytes())
-    z_lo, z_hi = np.percentile(web[:, 2], [2, 98])
+    a, b, c = fit_ground_plane(web)
+    height = (web[:, 2] - a * web[:, 0] - b * web[:, 1] - c) / np.sqrt(a * a + b * b + 1)
+    h_top = float(np.ceil(np.percentile(height, 98) / COLOR_STEP_M) * COLOR_STEP_M)
+    tilt = float(np.degrees(np.arctan(np.hypot(a, b))))
+    print(f"ground plane z = {a:.5f} x + {b:.5f} y + {c:.3f} (tilt {tilt:.2f} deg); colour 0..{h_top:.0f} m")
     meta = {
         "count": int(len(web)),
         "source_points": int(len(pts)),
@@ -127,7 +164,11 @@ def main() -> None:
         "mean": [round(float(v), 4) for v in web.mean(0)],
         # diagonal of the 1st..99th percentile box: frames the home view without the few far structures
         "view_span": round(float(np.linalg.norm(np.diff(np.percentile(web, [1, 99], axis=0), axis=0))), 2),
-        "z_color": [round(float(z_lo), 3), round(float(z_hi), 3)],
+        # z = a x + b y + c in the map frame; the page levels the map with it for display
+        "ground_plane": [round(float(a), 6), round(float(b), 6), round(float(c), 4)],
+        "ground_tilt_deg": round(tilt, 2),
+        # colour range, metres above the ground plane
+        "height_color": [0.0, h_top],
     }
     (OUT / "campus_meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     print(f"{len(web):,} points at {WEB_VOXEL_M} m -> {OUT / 'campus_xyz_u16.bin'} "

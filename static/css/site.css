@@ -1558,6 +1558,74 @@ tr:last-child td {
   color: var(--ink2);
 }
 
+.cloud-legend {
+  position: absolute;
+  left: 0.9rem;
+  bottom: 0.85rem;
+  padding: 0.4rem 0.75rem 0.3rem;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  border: 1px solid var(--rule);
+  font-size: 0.72rem;
+  color: var(--ink2);
+  pointer-events: none;
+}
+
+.cloud-legend[hidden] {
+  display: none;
+}
+
+.cloud-legend-title {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--ink);
+}
+
+.cloud-legend-bar {
+  width: 160px;
+  height: 8px;
+}
+
+.cloud-legend-ticks {
+  position: relative;
+  width: 160px;
+  height: 1.35em;
+}
+
+.cloud-legend-ticks span {
+  position: absolute;
+  top: 0;
+  padding-top: 4px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cloud-legend-ticks span::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 3px;
+  border-left: 1px solid var(--ink2);
+}
+
+.cloud-legend-ticks span.at-start {
+  transform: none;
+}
+
+.cloud-legend-ticks span.at-start::before {
+  left: 0;
+}
+
+.cloud-legend-ticks span.at-end {
+  transform: translateX(-100%);
+}
+
+.cloud-legend-ticks span.at-end::before {
+  left: auto;
+  right: 0;
+}
+
 @media (max-width: 720px) {
   #cloudView {
     height: 420px;

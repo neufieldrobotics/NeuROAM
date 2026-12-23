@@ -12,7 +12,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="static/css/site.css?v=20261222a">
+  <link rel="stylesheet" href="static/css/site.css?v=20261222b">
 </head>
 <body>
   <header class="site-header">
@@ -144,11 +144,16 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Campus point cloud</h2>
-          <p id="cloudNote">Reference map, height-coloured. Drag to orbit, right-drag to pan, scroll to zoom.</p>
+          <p id="cloudNote">Reference map, coloured by height above the ground. Drag to orbit, right-drag to pan, scroll to zoom.</p>
         </div>
         <div class="cloud-shell">
           <div id="cloudView" aria-label="Interactive campus point cloud"></div>
           <button type="button" class="cloud-reset" id="cloudReset">Reset</button>
+          <div class="cloud-legend" id="cloudLegend" hidden>
+            <span class="cloud-legend-title">Height above ground</span>
+            <div class="cloud-legend-bar"></div>
+            <div class="cloud-legend-ticks"></div>
+          </div>
           <div class="cloud-status" id="cloudStatus">Loading map…</div>
         </div>
       </div>
@@ -253,6 +258,6 @@
     }
   }
   </script>
-  <script type="module" src="static/js/site.js?v=20261222a"></script>
+  <script type="module" src="static/js/site.js?v=20261222b"></script>
 </body>
 </html>
