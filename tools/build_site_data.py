@@ -389,28 +389,9 @@ def build_images():
         src = OVERLEAF / "figures" / name
         if src.exists():
             save_webp(src, OUT_IMG / (Path(name).stem + ".webp"), max_w=1200, quality=85)
-    # Dataset scenes
-    scenes = []
-    scene_dir = OVERLEAF / "figures" / "dataset"
-    captions = {
-        "basement": "Signal-denied basement",
-        "dynamic": "Crowds during class change",
-        "elev": "Elevator ride",
-        "glass": "Glass and glare",
-        "irreg_stair": "Irregular stairs",
-        "lidar_degenerate": "LiDAR degeneracy",
-        "perceptual_aliasing": "Perceptual aliasing",
-        "reflective_floor": "Reflective floor",
-        "transition": "Indoor–outdoor transition",
-        "visual_degenerate": "Visual degeneracy",
-    }
-    for src in sorted(scene_dir.glob("*.png")):
-        dst = OUT_IMG / "scenes" / (src.stem + ".webp")
-        save_webp(src, dst, max_w=900, quality=80)
-        scenes.append({"id": src.stem, "file": f"static/images/scenes/{src.stem}.webp", "caption": captions.get(src.stem, src.stem)})
+    # The hard-case and scene clips are built from the release by tools/build_clips.py.
     # Copy favicon if present
     fav = ROOT / "static" / "images" / "favicon.ico"
-    return scenes
 
 
 def copy_video():
@@ -473,8 +454,7 @@ def main():
     write_json("comm.json", build_comm())
     write_json("benchmark.json", build_benchmark())
 
-    scenes = build_images()
-    write_json("scenes.json", {"scenes": scenes})
+    build_images()
     copy_video()
 
     # Authors from paper

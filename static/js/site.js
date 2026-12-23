@@ -140,7 +140,7 @@ function renderHero(meta, platforms) {
 
 function initHeroParallax() {
   const hero = document.getElementById("hero");
-  if (!hero) return;
+  if (!hero || !document.getElementById("heroParallax")) return;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) return;
 
@@ -1201,9 +1201,42 @@ async function initCloud() {
   }
 }
 
-function initMap3D(traj3d) {
+// Direction of north in the ground-truth map frame, as a unit (x, y) vector: the rotation that best carries the
+// map-frame paths onto their georeferenced copies in trajectories.json (paired by timestamp).
+function mapNorth(traj, traj3d) {
+  const pairs = [];
+  for (const [pid, payload] of Object.entries(traj3d.payloads)) {
+    const geo = new Map((traj.payloads[pid]?.points || []).map((p) => [p[0].toFixed(1), p]));
+    for (const q of payload.points) {
+      const g = geo.get(q[0].toFixed(1));
+      if (g) pairs.push([q[1], q[2], g[2], g[1]]); // x, y, lon, lat
+    }
+  }
+  if (pairs.length < 10) return [0, 1];
+  const mean = [0, 1, 2, 3].map((k) => pairs.reduce((s, p) => s + p[k], 0) / pairs.length);
+  const kx = 111320 * Math.cos(THREE.MathUtils.degToRad(mean[3]));
+  let dot = 0;
+  let cross = 0;
+  for (const [x, y, lon, lat] of pairs) {
+    const X = x - mean[0];
+    const Y = y - mean[1];
+    const E = (lon - mean[2]) * kx;
+    const N = (lat - mean[3]) * 110540;
+    dot += X * E + Y * N;
+    cross += X * N - Y * E;
+  }
+  const theta = Math.atan2(cross, dot); // map frame -> east/north
+  return [Math.sin(theta), Math.cos(theta)];
+}
+
+function initMap3D(traj3d, groundPlane, north = [0, 1]) {
   const host = document.getElementById("map3d");
   if (!host) return;
+  // Ground truth is in the campus map frame: x, y horizontal and z up, right-handed. Three.js is Y-up, so a map
+  // point (x, y, z) goes to (x, z, -y); taking (x, z, y) would mirror the campus. Heights are levelled with the
+  // map's ground plane (its frame is tilted about 1.6 degrees) and exaggerated 1.5x.
+  const [ga, gb] = groundPlane || [0, 0];
+  const Z_EXAG = 1.5;
   const scene = new THREE.Scene();
   const syncBg = () => {
     const dark = document.documentElement.getAttribute("data-theme") === "dark";
@@ -1239,15 +1272,14 @@ function initMap3D(traj3d) {
   cy /= Math.max(n, 1);
 
   let reach = 40;
+  const toScene = (p) => [p[1] - cx, (p[3] - ga * p[1] - gb * p[2]) * Z_EXAG, -(p[2] - cy)];
   for (const payload of Object.values(traj3d.payloads)) {
-    for (const p of payload.points) {
-      const x = p[1] - cx;
-      const y = p[3] * 1.5;
-      const z = p[2] - cy;
-      reach = Math.max(reach, Math.hypot(x, y, z));
-    }
+    for (const p of payload.points) reach = Math.max(reach, Math.hypot(...toScene(p)));
   }
-  home.set(reach * 0.85, reach * 0.62, reach * 1.05);
+  // Home view from the south, looking north, as the 2D map beside it is drawn (map south (-n) in scene coordinates
+  // is (-n.x, +n.y), since scene z = -map y).
+  const back = reach * 1.35;
+  home.set(-north[0] * back, reach * 0.62, north[1] * back);
   camera.position.copy(home);
   camera.near = Math.max(0.5, reach / 500);
   camera.far = reach * 8;
@@ -1296,7 +1328,7 @@ function initMap3D(traj3d) {
 
     const liveLines = runs.map((segment) => {
       const flat = [];
-      for (const p of segment) flat.push(p[1] - cx, p[3] * 1.5, p[2] - cy);
+      for (const p of segment) flat.push(...toScene(p));
       const gtLine = makeStroke(flat, GT_COLOR, 2, 0.55);
       scene.add(gtLine);
       const liveLine = makeStroke(flat, payload.color, 3.5, 1);
@@ -1322,7 +1354,7 @@ function initMap3D(traj3d) {
         continue;
       }
       markers[pid].visible = true;
-      markers[pid].position.set(pose[1] - cx, pose[3] * 1.5, pose[2] - cy);
+      markers[pid].position.set(...toScene(pose));
       for (const run of state.liveLines) {
         let count = 0;
         for (const p of run.points) {
@@ -1354,85 +1386,108 @@ function initMap3D(traj3d) {
   })();
 }
 
-function initScenes(scenes, clips) {
-  const video = document.getElementById("sceneVideo");
-  const caption = document.getElementById("sceneCaption");
-  const thumbs = document.getElementById("sceneThumbs");
-  let idx = 0;
+// Robot names as in the paper: "P0 (Spot)" ... "P4 (Go2)".
+const ROBOT_LABEL = (c) => `P${c.payload} (${c.robot})`;
 
-  function show(i) {
-    idx = (i + clips.clips.length) % clips.clips.length;
-    const c = clips.clips[idx];
-    video.src = c.file;
-    caption.textContent = c.title;
-    video.play().catch(() => {});
-    thumbs.querySelectorAll(".scene-thumb").forEach((el, j) => {
-      el.classList.toggle("active", j === idx);
-    });
-  }
-
-  thumbs.innerHTML = clips.clips
-    .map(
-      (c, i) => `<button type="button" class="scene-thumb" data-i="${i}">
-        <video muted playsinline preload="metadata" src="${c.file}"></video>
-        <span style="color:${COLORS[c.payload]}">${c.title}</span>
-      </button>`
-    )
-    .join("");
-  thumbs.addEventListener("click", (e) => {
-    const btn = e.target.closest(".scene-thumb");
-    if (!btn) return;
-    show(Number(btn.dataset.i));
-  });
-  video.addEventListener("ended", () => show(idx + 1));
-  // Auto-advance every 9s even if looped
-  setInterval(() => {
-    if (document.visibilityState === "visible") show(idx + 1);
-  }, 9000);
-  show(0);
-
-  const hardNav = document.getElementById("hardNav");
-  const hardImage = document.getElementById("hardImage");
-  const hardCaption = document.getElementById("hardCaption");
-  if (hardNav && hardImage && scenes.scenes?.length) {
-    let hardIdx = 0;
-    function showHard(i) {
-      hardIdx = (i + scenes.scenes.length) % scenes.scenes.length;
-      const s = scenes.scenes[hardIdx];
-      hardImage.src = s.file;
-      hardImage.alt = s.caption;
-      hardCaption.textContent = s.caption;
-      hardNav.querySelectorAll("button").forEach((btn, j) => {
-        btn.classList.toggle("active", j === hardIdx);
-      });
-    }
-    hardNav.innerHTML = scenes.scenes
+// Scenes in motion: a grid of short clips, each one continuous shot that loops on its own. A clip loads and plays
+// only while it is on screen; with reduced motion it waits for the play button.
+function initScenes(sceneClips, hardClips) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const grid = document.getElementById("sceneGrid");
+  if (grid && sceneClips.clips?.length) {
+    grid.innerHTML = sceneClips.clips
       .map(
-        (s, i) =>
-          `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}">${s.caption}</button>`
+        (c) => `<figure class="scene-tile">
+          <video muted playsinline loop preload="none" poster="${c.poster}" data-src="${c.file}"
+            aria-label="${ROBOT_LABEL(c)}: ${c.caption}"${reduce ? " controls" : ""}></video>
+          <figcaption><b style="color:${COLORS[c.payload]}">${ROBOT_LABEL(c)}</b><span>${c.caption}</span><em>${c.speed}</em></figcaption>
+        </figure>`
       )
       .join("");
-    hardNav.addEventListener("click", (e) => {
-      const btn = e.target.closest("button");
-      if (!btn) return;
-      showHard(Number(btn.dataset.i));
-    });
-    showHard(0);
+    const videos = [...grid.querySelectorAll("video")];
+    const load = (v) => {
+      if (!v.src) v.src = v.dataset.src;
+    };
+    if (reduce) {
+      videos.forEach((v) => v.addEventListener("play", () => load(v), { once: true }));
+    } else if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) {
+              load(e.target);
+              e.target.play().catch(() => {});
+            } else {
+              e.target.pause();
+            }
+          }
+        },
+        { threshold: 0.25 }
+      );
+      videos.forEach((v) => io.observe(v));
+    } else {
+      videos.forEach((v) => {
+        load(v);
+        v.autoplay = true;
+      });
+    }
   }
+
+  // Hard cases: one clip at a time, chosen from the list, in the order of the paper's figure.
+  const hardNav = document.getElementById("hardNav");
+  const hardVideo = document.getElementById("hardVideo");
+  const hardCaption = document.getElementById("hardCaption");
+  const cases = hardClips.clips || [];
+  if (!hardNav || !hardVideo || !cases.length) return;
+  let stageVisible = false;
+  function showHard(i) {
+    const c = cases[i];
+    hardVideo.poster = c.poster;
+    hardVideo.src = c.file;
+    hardVideo.setAttribute("aria-label", c.caption);
+    hardCaption.innerHTML = `<b>${c.caption}.</b> ${c.text} <span class="hard-meta"><b style="color:${COLORS[c.payload]}">${ROBOT_LABEL(c)}</b>, left camera, ${c.speed}</span>`;
+    hardNav.querySelectorAll("button").forEach((btn, j) => {
+      btn.classList.toggle("active", j === i);
+      btn.setAttribute("aria-selected", String(j === i));
+    });
+    if (stageVisible && !reduce) hardVideo.play().catch(() => {});
+  }
+  hardNav.innerHTML = cases
+    .map((c, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === 0}">${c.caption}</button>`)
+    .join("");
+  hardNav.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (btn) showHard(Number(btn.dataset.i));
+  });
+  if (reduce) hardVideo.controls = true;
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(
+      ([e]) => {
+        stageVisible = e.isIntersecting;
+        if (stageVisible && !reduce) hardVideo.play().catch(() => {});
+        else hardVideo.pause();
+      },
+      { threshold: 0.25 }
+    ).observe(hardVideo);
+  } else {
+    stageVisible = true;
+  }
+  showHard(0);
 }
 
 async function main() {
   initTheme();
   initHeroParallax();
-  const [meta, platforms, traj, sequences, comm, scenes, clips, traj3d] = await Promise.all([
+  const [meta, platforms, traj, sequences, comm, sceneClips, hardClips, traj3d, cloudMeta] = await Promise.all([
     loadJSON("static/data/meta.json"),
     loadJSON("static/data/platforms.json"),
     loadJSON("static/data/trajectories.json"),
     loadJSON("static/data/sequences.json"),
     loadJSON("static/data/comm.json"),
-    loadJSON("static/data/scenes.json"),
-    loadJSON("static/data/clips.json"),
+    loadJSON("static/data/scene_clips.json?v=1"),
+    loadJSON("static/data/hard_clips.json?v=1"),
     loadJSON("static/data/trajectories_3d.json"),
+    loadJSON("static/cloud/campus_meta.json?v=3").catch(() => ({})),
   ]);
 
   const steps = [
@@ -1440,10 +1495,10 @@ async function main() {
     ["platforms", () => renderPlatforms(platforms)],
     ["fleet", () => initFleet(platforms)],
     ["playback", () => initPlayback(traj, sequences, comm)],
-    ["map3d", () => initMap3D(traj3d)],
+    ["map3d", () => initMap3D(traj3d, cloudMeta.ground_plane, mapNorth(traj, traj3d))],
     ["cloud", () => initCloud()],
     ["cad", () => initCAD()],
-    ["scenes", () => initScenes(scenes, clips)],
+    ["scenes", () => initScenes(sceneClips, hardClips)],
   ];
   const failures = [];
   for (const [name, run] of steps) {

@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NeuROAM — Multi-Robot SLAM Dataset</title>
-  <meta name="description" content="NeuROAM: a dataset for large-scale, heterogeneous, multi-robot SLAM in dynamic environments. Five robots, GNSS-synchronized sensors, campus-scale ground truth, and measured mesh-radio links.">
+  <meta name="description" content="NeuROAM: a dataset for large-scale, heterogeneous, multi-robot SLAM with real communication measurements. Five robots, GNSS-synchronized sensors, campus-scale ground truth, and measured mesh-radio links.">
   <meta property="og:title" content="NeuROAM">
-  <meta property="og:description" content="A dataset for large-scale, heterogeneous, multi-robot SLAM in dynamic environments.">
+  <meta property="og:description" content="A dataset for large-scale, heterogeneous, multi-robot SLAM with real communication measurements.">
   <meta property="og:image" content="static/images/hero_map.webp">
   <meta property="og:url" content="https://neufieldrobotics.github.io/NeuROAM/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="static/css/site.css?v=20261222b">
+  <link rel="stylesheet" href="static/css/site.css?v=20261223a">
 </head>
 <body>
   <header class="site-header">
@@ -31,27 +31,48 @@
   </header>
 
   <main id="top">
-    <section class="hero hero-academic" id="hero">
-      <div class="hero-stage" aria-hidden="true">
-        <div class="hero-parallax" id="heroParallax">
-          <div class="hero-layer hero-layer-map" data-depth="0.1">
-            <img class="hero-map hero-map-light" src="static/images/hero_map.webp" alt="" width="2400" height="1350" decoding="async">
-            <img class="hero-map hero-map-dark" src="static/images/hero_map_dark.webp" alt="" width="2400" height="1350" decoding="async">
-          </div>
+    <section class="paper-head" id="hero">
+      <div class="wrap">
+        <h1 class="paper-title"><span class="paper-name">NeuROAM</span>: A Dataset for Large-Scale, Heterogeneous, Multi-Robot SLAM with Real Communication Measurements</h1>
+        <p class="author-list">
+          <span class="author">Aniket Gupta<sup>1,∗</sup></span>,
+          <span class="author">Zihao Dong<sup>1,∗</sup></span>,
+          <span class="author">Ajinkya Bhandare<sup>1,†</sup></span>,
+          <span class="author">Andrew Snowdy<sup>1,†</sup></span>,
+          <span class="author">Carlos Anzola Castellanos<sup>1,†</sup></span>,
+          <span class="author">Abhinav Reddy Kowkuntla<sup>1</sup></span>,
+          <span class="author">Alenna Spiro<sup>1</sup></span>,
+          <span class="author">Bishoy Galoaa<sup>1</sup></span>,
+          <span class="author">Dennis Giaya<sup>1</sup></span>,
+          <span class="author">Jasen Levoy<sup>1</sup></span>,
+          <span class="author">Jonah Jaffe<sup>1</sup></span>,
+          <span class="author">Lillian Miles<sup>1</sup></span>,
+          <span class="author">Mia Yim<sup>1</sup></span>,
+          <span class="author">Nikolas R. Sanderson<sup>1,2</sup></span>,
+          <span class="author">Parth Mahajan<sup>1</sup></span>,
+          <span class="author">Raj Harshit Srirangam<sup>1</sup></span>,
+          <span class="author">Rohith Poola<sup>1</sup></span>,
+          <span class="author">Srijan Dokania<sup>1</sup></span>,
+          <span class="author">Tapan Shashikant Patil<sup>1</sup></span>,
+          <span class="author">Xiangyu Bai<sup>1</sup></span>,
+          <span class="author">Zhexin Xu<sup>1</sup></span>,
+          <span class="author">Sarah Ostadabbas<sup>1</sup></span>,
+          <span class="author">Huaizu Jiang<sup>1</sup></span>,
+          <span class="author">Michael Everett<sup>1</sup></span>,
+          <span class="author">Hanumant Singh<sup>1</sup></span>,
+          <span class="author">David M. Rosen<sup>1</sup></span>,
+          <span class="author">Alan Papalia<sup>2</sup></span>
+        </p>
+        <p class="affiliations">
+          <span><sup>1</sup>Institute for Experiential Robotics, Northeastern University</span>
+          <span><sup>2</sup>University of Michigan</span>
+        </p>
+        <p class="author-notes"><span><sup>∗</sup>Joint first authors</span><span><sup>†</sup>Equal contribution</span></p>
+        <div class="link-row">
+          <span class="link-pill is-pending" title="The paper will be linked here once it is on arXiv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span>Paper</span><small>arXiv soon</small></span>
+          <a class="link-pill" href="https://huggingface.co/datasets/NEUFR/NeuROAM" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg><span>Dataset</span></a>
+          <a class="link-pill" href="https://github.com/neufieldrobotics/NeuROAM" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg><span>Code</span></a>
         </div>
-        <div class="hero-scrim"></div>
-      </div>
-      <div class="wrap hero-content">
-        <p class="kicker">Dataset paper companion</p>
-        <h1>NeuROAM</h1>
-        <p class="paper-title">A Large-Scale Multi-Robot SLAM Dataset for Heterogeneous Platforms in Dynamic Environments</p>
-        <p class="lede">Five robots, one GNSS-disciplined clock, campus-scale ground truth, and the mesh-radio links measured during collection.</p>
-        <div class="cta-row">
-          <a class="btn" href="https://huggingface.co/datasets/NEUFR/NeuROAM" target="_blank" rel="noopener">Dataset</a>
-          <a class="btn secondary" href="https://github.com/neufieldrobotics/NeuROAM" target="_blank" rel="noopener">Code</a>
-          <a class="btn secondary" href="#playback">Playback</a>
-        </div>
-        <p class="affil" id="affiliation"></p>
       </div>
     </section>
 
@@ -189,22 +210,16 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Scenes in motion</h2>
-          <p>Live clips from each payload across campus, buildings, basements, and elevators.</p>
+          <p>Left-camera clips from each robot, from the face-blurred release. Each clip is one continuous shot.</p>
         </div>
-        <div class="scene-player">
-          <div class="scene-stage">
-            <video id="sceneVideo" controls muted playsinline autoplay loop></video>
-            <div class="scene-caption" id="sceneCaption"></div>
-          </div>
-          <div class="scene-thumbs" id="sceneThumbs"></div>
-        </div>
+        <div class="scene-grid" id="sceneGrid"></div>
 
         <h3 class="subhead">Hard cases</h3>
-        <p class="note" style="margin-top:0">Conditions that break naive multi-robot SLAM assumptions. Select a case to inspect.</p>
+        <p class="note" style="margin-top:0">The conditions of the paper's scenario figure, as video. Select a case.</p>
         <div class="hard-cases" id="hardCases">
           <div class="hard-nav" id="hardNav" role="tablist" aria-label="Hard cases"></div>
           <figure class="hard-stage">
-            <img id="hardImage" alt="" loading="lazy">
+            <video id="hardVideo" muted playsinline loop preload="none"></video>
             <figcaption id="hardCaption"></figcaption>
           </figure>
         </div>
@@ -258,6 +273,6 @@
     }
   }
   </script>
-  <script type="module" src="static/js/site.js?v=20261222b"></script>
+  <script type="module" src="static/js/site.js?v=20261223a"></script>
 </body>
 </html>

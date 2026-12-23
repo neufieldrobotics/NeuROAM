@@ -1,0 +1,114 @@
+{
+ "clips": [
+  {
+   "id": "elev",
+   "caption": "Elevator ride",
+   "text": "Traversing multi-floor buildings using elevators.",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "1.5× / 2×",
+   "file": "static/video/hard/elev.mp4",
+   "poster": "static/video/hard/elev.webp",
+   "duration_s": 9.6
+  },
+  {
+   "id": "visual_degenerate",
+   "caption": "Visual degeneracy",
+   "text": "Facing a plain wall with no usable visual features.",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "1.25×",
+   "file": "static/video/hard/visual_degenerate.mp4",
+   "poster": "static/video/hard/visual_degenerate.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "lidar_degenerate",
+   "caption": "LiDAR degeneracy",
+   "text": "Degenerate point clouds on the long bridge.",
+   "payload": 2,
+   "robot": "Hunter",
+   "speed": "2×",
+   "file": "static/video/hard/lidar_degenerate.mp4",
+   "poster": "static/video/hard/lidar_degenerate.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "transition",
+   "caption": "Indoor–outdoor transition",
+   "text": "Transitions through glass doors.",
+   "payload": 3,
+   "robot": "Go2-W",
+   "speed": "1.25×",
+   "file": "static/video/hard/transition.mp4",
+   "poster": "static/video/hard/transition.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "dynamic",
+   "caption": "Crowds during class change",
+   "text": "Navigating through crowds during school hours.",
+   "payload": 3,
+   "robot": "Go2-W",
+   "speed": "1×",
+   "file": "static/video/hard/dynamic.mp4",
+   "poster": "static/video/hard/dynamic.webp",
+   "duration_s": 9.0
+  },
+  {
+   "id": "basement",
+   "caption": "Signal-denied basement",
+   "text": "Basement with limited communication signal.",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "1×",
+   "file": "static/video/hard/basement.mp4",
+   "poster": "static/video/hard/basement.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "irreg_stair",
+   "caption": "Irregular stairs",
+   "text": "Long, irregularly shaped staircases.",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "2×",
+   "file": "static/video/hard/irreg_stair.mp4",
+   "poster": "static/video/hard/irreg_stair.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "reflective_floor",
+   "caption": "Reflective floor",
+   "text": "Ghost points caused by reflective floor materials.",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "1×",
+   "file": "static/video/hard/reflective_floor.mp4",
+   "poster": "static/video/hard/reflective_floor.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "glass",
+   "caption": "Glass and glare",
+   "text": "Large and curved glass surfaces.",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "1×",
+   "file": "static/video/hard/glass.mp4",
+   "poster": "static/video/hard/glass.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "perceptual_aliasing",
+   "caption": "Perceptual aliasing",
+   "text": "Severe perceptual aliasing in the buildings.",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "1×",
+   "file": "static/video/hard/perceptual_aliasing.mp4",
+   "poster": "static/video/hard/perceptual_aliasing.webp",
+   "duration_s": 6.0
+  }
+ ]
+}

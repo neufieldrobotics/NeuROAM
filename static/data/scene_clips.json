@@ -1,0 +1,70 @@
+{
+ "clips": [
+  {
+   "id": "p0_isec",
+   "caption": "ISEC atrium",
+   "text": "",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "1×",
+   "file": "static/video/scenes/p0_isec.mp4",
+   "poster": "static/video/scenes/p0_isec.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "p1_outdoor",
+   "caption": "On the way to EXP",
+   "text": "",
+   "payload": 1,
+   "robot": "Scout",
+   "speed": "1.25×",
+   "file": "static/video/scenes/p1_outdoor.mp4",
+   "poster": "static/video/scenes/p1_outdoor.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "p2_campus",
+   "caption": "Campus plaza",
+   "text": "",
+   "payload": 2,
+   "robot": "Hunter",
+   "speed": "2×",
+   "file": "static/video/scenes/p2_campus.mp4",
+   "poster": "static/video/scenes/p2_campus.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "p3_campus",
+   "caption": "Campus walkway",
+   "text": "",
+   "payload": 3,
+   "robot": "Go2-W",
+   "speed": "2×",
+   "file": "static/video/scenes/p3_campus.mp4",
+   "poster": "static/video/scenes/p3_campus.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "p4_follow",
+   "caption": "Following Spot",
+   "text": "",
+   "payload": 4,
+   "robot": "Go2",
+   "speed": "2×",
+   "file": "static/video/scenes/p4_follow.mp4",
+   "poster": "static/video/scenes/p4_follow.webp",
+   "duration_s": 8.0
+  },
+  {
+   "id": "p0_exp",
+   "caption": "EXP lobby",
+   "text": "",
+   "payload": 0,
+   "robot": "Spot",
+   "speed": "1×",
+   "file": "static/video/scenes/p0_exp.mp4",
+   "poster": "static/video/scenes/p0_exp.webp",
+   "duration_s": 8.0
+  }
+ ]
+}
