@@ -13,7 +13,7 @@ so nothing cuts between places while it loops. Two sets:
 Writes static/data/hard_clips.json and static/data/scene_clips.json for the page. Needs numpy, opencv, Pillow and
 ffmpeg, and the release drive:
 
-    python3 tools/build_clips.py [hard scenes] [--release /media/thor/NeuROAM/NeuROAM_2025_11_19]
+    python3 tools/build_clips.py [hard scenes] --release /path/to/NeuROAM_2025_11_19
 """
 from __future__ import annotations
 
@@ -29,14 +29,14 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = Path("/media/thor/NeuROAM/NeuROAM_2025_11_19")
+RELEASE = None   # the release folder, from --release
 LEFT_CAM = {0: "cam1", 1: "cam0", 2: "cam0", 3: "cam0", 4: "cam1"}  # cam0 is the RIGHT camera on P0 and P4
 ROBOT = {0: "Spot", 1: "Scout", 2: "Hunter", 3: "Go2-W", 4: "Go2"}
 FPS = 20  # the cameras' rate
 FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
 
-# Shots: (payload, centre time [UTC epoch s], start, end [s from the centre], speed)
-# Hard cases, in the order of the paper's figure. Centre times are the matched release frames unless noted.
+# Shots: (payload, center time [UTC epoch s], start, end [s from the center], speed)
+# Hard cases, in the order of the paper's figure. Center times are the matched release frames unless noted.
 HARD = [
     dict(id="elev", caption="Elevator ride", text="Traversing multi-floor buildings using elevators.",
          shots=[(0, 1763574121.073, -7, -1, 1.5), (0, 1763574121.073, 80, 92, 2.0)]),
@@ -185,7 +185,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("sets", nargs="*", default=["hard", "scenes"], choices=["hard", "scenes"])
     ap.add_argument("--only", nargs="*", help="clip ids to rebuild (the json is rewritten with all clips)")
-    ap.add_argument("--release", type=Path, default=RELEASE)
+    ap.add_argument("--release", type=Path, required=True, help="the release folder, NeuROAM_2025_11_19")
     args = ap.parse_args()
     RELEASE = args.release
     for name in args.sets:

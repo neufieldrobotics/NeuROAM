@@ -2,12 +2,12 @@
 """Render the faint campus image behind the page header.
 
 An oblique view of the campus point cloud (static/cloud/campus_xyz_u16.bin, from build_cloud.py), seen from the
-south-west, in soft greys shaded by height above the ground, with the five ground-truth paths
-(static/data/trajectories.json, every pose) drawn faintly over it in muted payload colours, so they do not compete with the
-title. Each image is drawn on its theme's page colour (--surface in site.css), which keeps the file small; the page
+south-west, in soft grays shaded by height above the ground, with the five ground-truth paths
+(static/data/trajectories.json, every pose) drawn faintly over it in muted payload colors, so they do not compete with the
+title. Each image is drawn on its theme's page color (--surface in site.css), which keeps the file small; the page
 fades it further with CSS.
 
-Writes static/images/head_cloud.webp (grey points for the light theme) and static/images/head_cloud_dark.webp
+Writes static/images/head_cloud.webp (gray points for the light theme) and static/images/head_cloud_dark.webp
 (light points for the dark theme). Needs numpy and Pillow:
 
     python3 tools/build_head_image.py [--out DIR]
@@ -32,14 +32,14 @@ AZIMUTH_DEG = 45.0              # turn the view this far east of due north, so t
 ELEVATION_DEG = 28.0            # camera pitch below the horizon
 FOV_DEG = 30.0
 DISTANCE_M = 1000.0
-CENTER_SHIFT = (-15.0, 100.0)     # look-at point relative to the path centroid, (east, north) metres
-HEIGHT_SPAN_M = 30.0            # height that reaches the darkest grey
-PATH_SATURATION = 0.45          # payload colours mixed this much with the grey of the points (1 = full colour)
+CENTER_SHIFT = (-15.0, 100.0)     # look-at point relative to the path centroid, (east, north) meters
+HEIGHT_SPAN_M = 30.0            # height that reaches the darkest gray
+PATH_SATURATION = 0.45          # payload colors mixed this much with the gray of the points (1 = full color)
 PATH_WIDTH = 2                  # path width in output pixels
 THEMES = {
-    # name: (page colour, ground grey, roof grey) as 0..255, path alpha (0 leaves the paths out)
-    "head_cloud": ((246, 245, 242), (196, 195, 189), (112, 111, 106), 130),
-    "head_cloud_dark": ((20, 20, 19), (92, 92, 88), (205, 204, 198), 130),
+    # name: (page color, ground gray, roof gray) as 0..255, path alpha (0 leaves the paths out)
+    "head_cloud": ((255, 255, 255), (198, 198, 198), (112, 112, 112), 130),
+    "head_cloud_dark": ((17, 17, 17), (92, 92, 92), (205, 205, 205), 130),
 }
 
 
@@ -137,8 +137,8 @@ def main() -> None:
                 continue
             e = to_enu(seg[:, 1], seg[:, 2], seg[:, 3])
             pu, pv, pz = project(e)
-            grey = (g0a + g1a) / 2
-            line_rgb = [int(grey[k] + (int(color[1 + 2 * k:3 + 2 * k], 16) - grey[k]) * PATH_SATURATION) for k in range(3)]
+            gray = (g0a + g1a) / 2
+            line_rgb = [int(gray[k] + (int(color[1 + 2 * k:3 + 2 * k], 16) - gray[k]) * PATH_SATURATION) for k in range(3)]
             draw.line(list(zip(pu.tolist(), pv.tolist())), fill=tuple(line_rgb) + (path_alpha,),
                       width=PATH_WIDTH * SUPER, joint="curve")
         im = Image.alpha_composite(Image.new("RGBA", im.size, page + (255,)), Image.alpha_composite(im, layer))

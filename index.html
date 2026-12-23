@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NeuROAM — Multi-Robot SLAM Dataset</title>
+  <title>NeuROAM: A Dataset for Large-Scale, Heterogeneous, Multi-Robot SLAM with Real Communication Measurements</title>
   <meta name="description" content="NeuROAM: a dataset for large-scale, heterogeneous, multi-robot SLAM with real communication measurements. Five robots, GNSS-synchronized sensors, campus-scale ground truth, and measured mesh-radio links.">
-  <meta property="og:title" content="NeuROAM">
+  <meta property="og:title" content="NeuROAM: A Dataset for Large-Scale, Heterogeneous, Multi-Robot SLAM with Real Communication Measurements">
   <meta property="og:description" content="A dataset for large-scale, heterogeneous, multi-robot SLAM with real communication measurements.">
-  <meta property="og:image" content="static/images/hero_map.webp">
+  <meta property="og:image" content="https://neufieldrobotics.github.io/NeuROAM/static/images/preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://neufieldrobotics.github.io/NeuROAM/">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://neufieldrobotics.github.io/NeuROAM/static/images/preview.jpg">
   <link rel="icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="static/css/site.css?v=20261223y">
+  <link rel="stylesheet" href="static/css/site.css?v=20261224d">
 </head>
 <body>
   <header class="site-header">
@@ -34,8 +37,8 @@
   <main id="top">
     <section class="paper-head" id="hero">
       <div class="paper-head-bg" aria-hidden="true">
-        <img class="bg-light" src="static/images/head_cloud.webp?v=3" alt="" width="2000" height="640" decoding="async" loading="lazy">
-        <img class="bg-dark" src="static/images/head_cloud_dark.webp?v=3" alt="" width="2000" height="640" decoding="async" loading="lazy">
+        <img class="bg-light" src="static/images/head_cloud.webp?v=4" alt="" width="2000" height="640" decoding="async" loading="lazy">
+        <img class="bg-dark" src="static/images/head_cloud_dark.webp?v=4" alt="" width="2000" height="640" decoding="async" loading="lazy">
       </div>
       <div class="wrap">
         <h1 class="paper-title"><span class="paper-name">NeuROAM</span>: A Dataset for Large-Scale, Heterogeneous, Multi-Robot SLAM with Real Communication Measurements</h1>
@@ -107,8 +110,8 @@
 
         <div class="player-shell">
           <div class="player-toolbar controls">
-            <button type="button" id="playBtn">Play</button>
-            <input type="range" id="timeSlider" min="0" max="1000" value="0" aria-label="Time scrubber">
+            <button type="button" class="play-btn" id="playBtn">Play</button>
+            <input type="range" class="range" id="timeSlider" min="0" max="1000" value="0" aria-label="Time scrubber">
             <label class="clock-label" id="clockLabel">—</label>
             <label>Speed
               <select id="speedSelect" aria-label="Playback speed">
@@ -123,14 +126,14 @@
           <div class="map-duo">
             <div class="map-pane">
               <div class="map-pane-label">
-                <span>2D campus map</span>
+                <span>2D map</span>
                 <button type="button" id="mapReset">Reset</button>
               </div>
               <div id="map" role="img" aria-label="Campus map with robot trajectories"></div>
             </div>
             <div class="map-pane">
               <div class="map-pane-label">
-                <span>3D height · ground truth</span>
+                <span>3D view (height ×1.5)</span>
                 <button type="button" id="map3dReset">Reset</button>
               </div>
               <div id="map3d" aria-label="3D trajectory height map"></div>
@@ -139,7 +142,7 @@
 
           <div class="link-graph-wrap" id="linkBands" aria-label="Inter-robot radio topology"></div>
           <div id="timeline" aria-label="Recording and radio timeline; click to move the clock"></div>
-          <p class="note">Grey routes = full ground truth. Coloured trails follow the clock. The circle shows live radio links among payloads and the base station. On the timeline, each bar is a recorded sequence labelled with where it was, and the strip under it darkens with the number of robots in radio reach. Click or drag on it to move the clock.</p>
+          <p class="caption">Gray lines are the full ground truth, and the colored trails follow the clock. Click or drag on the timeline to move the clock. The gray strip under each sequence shows how many robots were in radio range.</p>
         </div>
       </div>
     </section>
@@ -148,10 +151,11 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Campus point cloud</h2>
-          <p id="cloudNote">Reference map, coloured by height above the ground. Drag to orbit, right-drag to pan, scroll to zoom.</p>
         </div>
+        <p class="section-text" id="cloudNote">Reference map of the campus, colored by height above the ground.</p>
         <div class="cloud-shell">
           <div id="cloudView" aria-label="Interactive campus point cloud"></div>
+          <p class="viewer-hint" id="cloudHint">Drag to rotate, right-drag to pan, scroll to zoom</p>
           <div class="cloud-tools">
             <button type="button" class="cloud-switch" id="cloudTraj" role="switch" aria-checked="true" hidden><i aria-hidden="true"></i>Ground-truth trajectories</button>
             <button type="button" class="cloud-reset" id="cloudReset">Reset</button>
@@ -172,11 +176,11 @@
         <div class="section-head">
           <h2>Ground-truth revisits</h2>
         </div>
-        <p class="section-text">A revisit is a continuous stretch of a robot's trajectory that passes within 5&nbsp;m horizontally and 1.5&nbsp;m vertically of an earlier part of a trajectory. If the earlier part belongs to the same robot, the revisit is intra-robot, and the two stretches must be more than 10&nbsp;m apart along the trajectory. Otherwise it is inter-robot. Each candidate was verified manually using camera images and ground-truth-aligned LiDAR scans from both traversals, which leaves 143 intra-robot and 103 inter-robot revisits. Re-registering the scans of the two traversals at each revisit with GICP gives a median correction of 1.0&nbsp;cm horizontally and 0.07&deg; in rotation.</p>
+        <p class="section-text">A revisit is a stretch of trajectory that passes within 5&nbsp;m of an earlier stretch, by the same robot (<em>intra-robot</em>) or by another robot (<em>inter-robot</em>). We checked every candidate by hand against the camera images and LiDAR scans of both passes, which leaves 143 intra-robot and 103 inter-robot revisits.</p>
         <div class="revisit-shell">
           <div class="revisit-view">
             <div class="map-pane-label">
-              <span>Ground truth and revisits, 3D</span>
+              <span>3D view (height ×1.5)</span>
               <button type="button" id="revisitReset">Reset</button>
             </div>
             <div id="revisit3d" aria-label="3D view of the ground-truth revisits"></div>
@@ -184,13 +188,13 @@
           <aside class="revisit-side">
             <div class="revisit-matrix" id="revisitMatrix"></div>
             <div class="revisit-legend">
-              <span><i class="rv-dot rv-intra"></i>Intra-robot, in the robot's colour</span>
+              <span><i class="rv-dot rv-intra"></i>Intra-robot</span>
               <span><i class="rv-dot rv-inter"></i>Inter-robot</span>
             </div>
             <div class="revisit-info" id="revisitInfo" aria-live="polite"></div>
           </aside>
         </div>
-        <p class="note">Each dot marks a revisit at the middle of its later pass. Click a dot to draw both passes, or a cell of the table to show the revisits of one robot or one pair of robots. Heights are exaggerated 1.5&times;.</p>
+        <p class="caption">Click a dot to draw both passes, or a table cell to show one robot or one pair.</p>
       </div>
     </section>
 
@@ -200,19 +204,20 @@
           <h2>Payload</h2>
         </div>
         <div class="cad-ui">
-          <button type="button" data-view="iso">Iso</button>
-          <button type="button" data-view="front">Front</button>
-          <button type="button" data-view="side">Side</button>
-          <button type="button" data-view="top">Top</button>
-          <label>Explode <input type="range" id="explode" min="0" max="100" value="0"></label>
-          <label>Clip <input type="range" id="clip" min="0" max="100" value="0"></label>
+          <div class="seg" role="group" aria-label="Camera view">
+            <button type="button" data-view="iso">Iso</button>
+            <button type="button" data-view="front">Front</button>
+            <button type="button" data-view="side">Side</button>
+            <button type="button" data-view="top">Top</button>
+          </div>
+          <label>Explode <input type="range" class="range" id="explode" min="0" max="100" value="0"></label>
+          <label>Clip <input type="range" class="range" id="clip" min="0" max="100" value="0"></label>
         </div>
         <div class="payload-grid">
           <div id="cad" aria-label="Interactive 3D payload model"></div>
           <div class="cad-side">
             <img src="static/images/hw_payload.webp" alt="Rendered payload exterior">
             <img src="static/images/hw_layers.webp" alt="Internal payload levels">
-            <p class="note">Stereo FLIR cameras, Ouster LiDAR, VectorNav IMU, u-blox ZED-F9T, Doodle Labs radio, Jetson Orin Nano.</p>
           </div>
         </div>
         <div class="legend" id="cadLegend"></div>
@@ -228,7 +233,6 @@
 
         <h3 class="subhead">Hard cases</h3>
         <div class="scene-grid hard-grid" id="hardGrid"></div>
-        <p class="note">Click a clip to play it larger.</p>
       </div>
       <dialog class="clip-dialog" id="clipDialog" aria-label="Clip">
         <video muted playsinline loop controls></video>
@@ -243,39 +247,24 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Data release</h2>
-          <p>Bags, extracted sensors, shared-frame ground truth, and calibration. Download on Hugging Face.</p>
         </div>
-        <div class="data-grid">
-          <pre class="codeblock">payloadN/
-  bags/                    merged or segment MCAPs
-  payloadN_sequences.json  name, bag, start_ns / end_ns
-  extracted/
-    cam0/, cam1/           stereo PNG @ header.stamp
-    point_cloud/           Ouster sweeps (.npz)
-    imu/, gps/             CSV
-  ground_truth/            *_gt.tum in one campus map frame
+        <p class="section-text">ROS&nbsp;2 bags, ground truth, calibration and the benchmark trajectories, on Hugging Face.</p>
+        <div class="cta-row data-links">
+          <a class="btn" href="https://huggingface.co/datasets/NEUFR/NeuROAM" target="_blank" rel="noopener">Hugging Face</a>
+          <a class="btn secondary" href="https://github.com/neufieldrobotics/NeuROAM" target="_blank" rel="noopener">Drivers &amp; docs</a>
+        </div>
+        <pre class="codeblock">campus_reference_map/merged.pcd   campus reference map
+payloadN/                         one folder per robot, paper numbering
+  bags/                           ROS 2 bags (MCAP)
+  payloadN_sequences.json         sequence names and time ranges
+  ground_truth/                   TUM trajectory per sequence, merged/, revisits CSV
   calibration/
-    kalibr/                cam–IMU
-    refined/               LiDAR–cam (not yet for P1 Scout)</pre>
-          <div>
-            <p class="note" style="margin-top:0">Folders use paper numbers. Recorder numbering differs for two robots: Scout is recorder payload3; Go2-W is recorder payload1.</p>
-            <p class="note">Host clocks agree to a few milliseconds. Direct radio link to another node: 28–71% of monitored time.</p>
-            <div class="cta-row" style="margin-top:1rem">
-              <a class="btn" href="https://huggingface.co/datasets/NEUFR/NeuROAM" target="_blank" rel="noopener">Hugging Face</a>
-              <a class="btn secondary" href="https://github.com/neufieldrobotics/NeuROAM" target="_blank" rel="noopener">Drivers &amp; docs</a>
-            </div>
-          </div>
-        </div>
+    kalibr/, kalibr_online/       camera and IMU
+    refined/                      LiDAR and camera
+benchmark/                        benchmark trajectories and Docker files</pre>
       </div>
     </section>
   </main>
-
-  <footer class="footer">
-    <div class="wrap">
-      NeuROAM · Institute for Experiential Robotics, Northeastern University ·
-      <a href="https://neufieldrobotics.github.io/NeuROAM/">neufieldrobotics.github.io/NeuROAM</a>
-    </div>
-  </footer>
 
   <script src="static/vendor/maplibre-gl.js"></script>
   <script type="importmap">
@@ -286,6 +275,6 @@
     }
   }
   </script>
-  <script type="module" src="static/js/site.js?v=20261223y"></script>
+  <script type="module" src="static/js/site.js?v=20261224d"></script>
 </body>
 </html>

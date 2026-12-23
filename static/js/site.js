@@ -16,8 +16,8 @@ const COLORS = {
 const STATE_COLOR = {
   direct: "#2a78d6",
   mesh_route: "#1baf7a",
-  no_link: "#c9c9c4",
-  unknown: "#e8e8e4",
+  no_link: "#c8c8c8",
+  unknown: "#e6e6e6",
 };
 
 const CAD_COLORS = {
@@ -27,9 +27,9 @@ const CAD_COLORS = {
   gnss: "#1baf7a",
   radio: "#eda100",
   compute: "#4a3aa7",
-  power: "#8c8c85",
+  power: "#8a8a8a",
   display: "#598cbf",
-  enclosure: "#c7c7be",
+  enclosure: "#c6c6c6",
 };
 
 const CAD_LABELS = {
@@ -64,7 +64,22 @@ const ROBOT_PHOTOS = {
   4: { file: "static/images/robots/go2.webp?v=3", w: 436, h: 412 },
 };
 
-const GT_COLOR = "#9a9a94";
+// Theme colors from site.css, as "#rrggbb", for the canvases and 3D views.
+// Fill a slider's track up to its knob (the .range style in site.css reads --fill).
+function setFill(input) {
+  const lo = Number(input.min || 0), hi = Number(input.max || 100);
+  input.style.setProperty("--fill", `${((Number(input.value) - lo) / (hi - lo || 1)) * 100}%`);
+}
+document.querySelectorAll("input.range").forEach((input) => {
+  input.addEventListener("input", () => setFill(input));
+  setFill(input);
+});
+
+function cssColor(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+const GT_COLOR = cssColor("--gt") || "#a3a3a3";
 const TRAIL_GAP_S = 60;
 
 async function loadJSON(path) {
@@ -73,8 +88,8 @@ async function loadJSON(path) {
   return res.json();
 }
 
-// trajectories.json holds every ground-truth pose in the campus map frame, [t, x, y, z]. The 2D map takes the same
-// poses as [t, lat, lon, z], placed with the georeference stored in the file: Web Mercator metres = K * R (x, y) + t.
+// trajectories.json: every ground-truth pose in the map frame, [t, x, y, z]. The 2D map uses them as [t, lat, lon, z]
+// through the stored georeference (Web Mercator = K R (x, y) + t).
 function geoTrajectories(traj) {
   const { R, t: [tx, ty], K } = traj.georef;
   const E = 20037508.34;
@@ -132,71 +147,8 @@ function initTheme() {
   });
 }
 
-function initHeroParallax() {
-  const hero = document.getElementById("hero");
-  if (!hero || !document.getElementById("heroParallax")) return;
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) return;
-
-  let pointerX = 0;
-  let pointerY = 0;
-  let hasPointer = false;
-  let currX = 0;
-  let currY = 0;
-  let start = performance.now();
-  let visible = true;
-
-  const tick = (now) => {
-    if (!visible) {
-      requestAnimationFrame(tick);
-      return;
-    }
-    const t = (now - start) / 1000;
-    const idleX = Math.sin(t * 0.35) * 0.28 + Math.sin(t * 0.11) * 0.12;
-    const idleY = Math.cos(t * 0.27) * 0.22 + Math.cos(t * 0.09) * 0.1;
-    const targetX = hasPointer ? pointerX * 0.85 + idleX * 0.25 : idleX;
-    const targetY = hasPointer ? pointerY * 0.85 + idleY * 0.25 : idleY;
-    currX += (targetX - currX) * 0.06;
-    currY += (targetY - currY) * 0.06;
-    hero.style.setProperty("--hero-x", currX.toFixed(4));
-    hero.style.setProperty("--hero-y", currY.toFixed(4));
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-
-  hero.addEventListener(
-    "pointermove",
-    (e) => {
-      const r = hero.getBoundingClientRect();
-      hasPointer = true;
-      pointerX = ((e.clientX - r.left) / r.width) * 2 - 1;
-      pointerY = ((e.clientY - r.top) / r.height) * 2 - 1;
-    },
-    { passive: true }
-  );
-
-  hero.addEventListener(
-    "pointerleave",
-    () => {
-      hasPointer = false;
-    },
-    { passive: true }
-  );
-
-  const onScroll = () => {
-    const r = hero.getBoundingClientRect();
-    visible = r.bottom > 0 && r.top < window.innerHeight;
-    if (!visible) return;
-    const progress = 1 - Math.min(1, Math.max(0, r.bottom / (r.height + window.innerHeight * 0.35)));
-    hero.style.setProperty("--hero-scroll", progress.toFixed(4));
-  };
-  window.addEventListener("scroll", onScroll, { passive: true });
-  onScroll();
-}
-
-// Overview: the dataset totals, then one card per robot (suggested by Zihao). Clicking a card opens the platform
-// table below the cards with that robot's row highlighted, and beside the table the robot's own map from the paper's
-// Fig. 1, which opens larger on click.
+// Overview: dataset totals and one card per robot. A card opens the platform table with its row highlighted and the
+// robot's map from Fig. 1 beside it.
 const LOCOMOTION = { 0: "Legged", 1: "Wheeled", 2: "Wheeled", 3: "Wheel-legged", 4: "Legged" };
 // tools/build_robot_maps.py: <slug>.webp beside the table, <slug>_large.webp for the larger view
 const ROBOT_MAPS = {
@@ -230,14 +182,14 @@ function renderOverview(platforms) {
   const minutes = P.reduce((a, p) => a + p.duration_min, 0);
   const photo = (p) => {
     const ph = ROBOT_PHOTOS[p.id];
-    return `<img src="${ph.file}" alt="P${p.id} ${p.robot} with the NeuROAM payload" width="${ph.w}" height="${ph.h}" loading="lazy">`;
+    return `<img src="${ph.file}" alt="P${p.id} (${p.robot}) with the NeuROAM payload" width="${ph.w}" height="${ph.h}" loading="lazy">`;
   };
   host.className = "ov-pick";
   host.innerHTML = `
     <div class="ov-cards">${P.map(
       (p) => `<button type="button" class="ov-card" data-pid="${p.id}" aria-expanded="false" aria-controls="ovDrop" style="--accent:${COLORS[p.id]}">
         <span class="ov-photo">${photo(p)}</span>
-        <span class="ov-cap"><span class="ov-name"><b>P${p.id}</b> ${p.robot}</span><i class="ov-chev" aria-hidden="true"></i></span>
+        <span class="ov-cap"><span class="ov-name"><b>P${p.id}</b> (${p.robot})</span><i class="ov-chev" aria-hidden="true"></i></span>
       </button>`
     ).join("")}</div>
     <div class="ov-drop" id="ovDrop" inert>
@@ -248,7 +200,7 @@ function renderOverview(platforms) {
               <thead><tr><th>Robot</th><th class="ov-loc">Locomotion</th><th class="num">Sequences</th><th class="num">Duration</th><th class="num">Distance</th></tr></thead>
               <tbody>${P.map(
                 (p) => `<tr data-pid="${p.id}" style="--accent:${COLORS[p.id]}">
-                  <td class="ov-table-name"><b>P${p.id}</b> ${p.robot}<span class="ov-inline">${LOCOMOTION[p.id]}</span></td>
+                  <td class="ov-table-name"><b>P${p.id}</b> (${p.robot})<span class="ov-inline">${LOCOMOTION[p.id]}</span></td>
                   <td class="ov-loc">${LOCOMOTION[p.id]}</td>
                   <td class="num">${p.sequences}</td>
                   <td class="num">${Math.round(p.duration_min)}&nbsp;min</td>
@@ -261,7 +213,7 @@ function renderOverview(platforms) {
           <button type="button" class="ov-mapview" aria-label="Enlarge the map">
             ${P.map((p) => {
               const m = ROBOT_MAPS[p.id];
-              return `<img data-src="${ROBOT_MAP_DIR}${m.slug}.webp${ROBOT_MAP_V}" alt="Point cloud map of P${p.id} ${p.robot}" width="${m.w}" height="${m.h}">`;
+              return `<img data-src="${ROBOT_MAP_DIR}${m.slug}.webp${ROBOT_MAP_V}" alt="Point cloud map of P${p.id} (${p.robot})" width="${m.w}" height="${m.h}">`;
             }).join("")}
             <span class="ov-mapcap"><span class="ov-mapname"></span><span class="ov-maphint">Click to enlarge</span></span>
           </button>
@@ -284,8 +236,8 @@ function renderOverview(platforms) {
     maps.forEach((m, i) => m.classList.toggle("on", i === pid));
     const p = P[pid];
     mapView.style.setProperty("--accent", COLORS[pid]);
-    mapView.setAttribute("aria-label", `Enlarge the map of P${p.id} ${p.robot}`);
-    mapName.innerHTML = `<b>P${p.id}</b> ${p.robot}, point cloud map`;
+    mapView.setAttribute("aria-label", `Enlarge the map of P${p.id} (${p.robot})`);
+    mapName.innerHTML = `<b>P${p.id}</b> (${p.robot}), point cloud map`;
   };
 
   const select = (pid) => {
@@ -323,9 +275,9 @@ function renderOverview(platforms) {
       const p = P[selected];
       const m = ROBOT_MAPS[p.id];
       dImg.src = `${ROBOT_MAP_DIR}${m.slug}_large.webp${ROBOT_MAP_V}`;
-      dImg.alt = `Point cloud map of P${p.id} ${p.robot}`;
+      dImg.alt = `Point cloud map of P${p.id} (${p.robot})`;
       dImg.style.aspectRatio = `${m.w} / ${m.h}`;
-      dCaption.innerHTML = `<b style="color:${COLORS[p.id]}">P${p.id}</b> ${p.robot}, point cloud map`;
+      dCaption.innerHTML = `<b style="color:${COLORS[p.id]}">P${p.id}</b> (${p.robot}), point cloud map`;
       dialog.showModal();
     });
     dialog.addEventListener("close", () => dImg.removeAttribute("src"));
@@ -358,35 +310,7 @@ function placeAt(sequences, t) {
   for (const s of sequences) {
     if (t >= s.start && t <= s.end) return s.place;
   }
-  return "—";
-}
-
-function linksAt(comm, t, node) {
-  const heard = [];
-  for (const link of comm.links) {
-    if (t < link.t0 || t > link.t1) continue;
-    if (link.a !== node && link.b !== node) continue;
-    if (link.state === "no_link" || link.state === "unknown") continue;
-    const other = link.a === node ? link.b : link.a;
-    heard.push(`${other} (${link.state === "direct" ? "direct" : "mesh"})`);
-  }
-  return heard.length ? heard.join(", ") : "none";
-}
-
-function pickClip(clips, t, sequences) {
-  // Prefer a clip whose payload is active and place matches.
-  const active = [];
-  for (let p = 0; p < 5; p++) {
-    const place = placeAt(sequences.payloads[String(p)].sequences, t);
-    if (place !== "—") active.push({ p, place });
-  }
-  if (!active.length) return clips.clips[0];
-  for (const a of active) {
-    const hit = clips.clips.find((c) => c.payload === a.p && c.place === a.place);
-    if (hit) return hit;
-  }
-  const byPayload = clips.clips.find((c) => c.payload === active[0].p);
-  return byPayload || clips.clips[0];
+  return "";
 }
 
 function linkStateAt(comm, tNow, a, b) {
@@ -467,7 +391,7 @@ function drawLinkGraph(comm, tNow) {
   const nodeSvg = Object.entries(pos)
     .map(([id, p]) => {
       const isBS = id === "BS";
-      const color = isBS ? "#8a8a85" : COLORS[Number(id.slice(1))];
+      const color = isBS ? cssColor("--muted") : COLORS[Number(id.slice(1))];
       const robot = isBS ? "Base" : comm.meta.nodes[id]?.robot || id;
       const r = compact ? (isBS ? 12 : 13) : isBS ? 16 : 18;
       const labelY = isBS ? p.y + r + 14 : p.y + (p.y < cy ? -(r + 9) : r + 14);
@@ -483,7 +407,7 @@ function drawLinkGraph(comm, tNow) {
   host.innerHTML = `
     <div class="link-graph-head">
       <strong>Radio topology</strong>
-      <span>${directN} direct · ${meshN} mesh</span>
+      <span>${directN} direct, ${meshN} mesh</span>
     </div>
     <svg class="link-graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="Circular radio link graph">
       <circle cx="${cx}" cy="${cy}" r="${R}" class="link-orbit" />
@@ -497,57 +421,30 @@ function drawLinkGraph(comm, tNow) {
     </div>`;
 }
 
-function convexHull(points) {
-  const uniq = [];
-  const sorted = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const p of sorted) {
-    const last = uniq[uniq.length - 1];
-    if (!last || last[0] !== p[0] || last[1] !== p[1]) uniq.push(p);
-  }
-  if (uniq.length < 3) return uniq;
-  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower = [];
-  for (const p of uniq) {
-    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
-      lower.pop();
-    }
-    lower.push(p);
-  }
-  const upper = [];
-  for (let i = uniq.length - 1; i >= 0; i--) {
-    const p = uniq[i];
-    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
-      upper.pop();
-    }
-    upper.push(p);
-  }
-  lower.pop();
-  upper.pop();
-  return lower.concat(upper);
-}
-
-function campusRing(traj) {
-  const pts = [];
+// Rectangle around every route on the 2D map, with a small margin, as a closed [lon, lat] ring.
+function campusBox(traj) {
+  let w = Infinity, e = -Infinity, so = Infinity, n = -Infinity;
   for (const payload of Object.values(traj.payloads)) {
-    for (const p of payload.points) pts.push([p[2], p[1]]);
+    for (const p of payload.points) {
+      w = Math.min(w, p[2]);
+      e = Math.max(e, p[2]);
+      so = Math.min(so, p[1]);
+      n = Math.max(n, p[1]);
+    }
   }
-  const hull = convexHull(pts);
-  if (hull.length < 3) return null;
-  let cx = 0;
-  let cy = 0;
-  for (const p of hull) {
-    cx += p[0];
-    cy += p[1];
-  }
-  cx /= hull.length;
-  cy /= hull.length;
-  const ring = hull.map((p) => [cx + (p[0] - cx) * 1.08, cy + (p[1] - cy) * 1.08]);
-  ring.push(ring[0]);
-  return ring;
+  if (!Number.isFinite(w)) return null;
+  const mx = (e - w) * 0.04;
+  const my = (n - so) * 0.04;
+  return [
+    [w - mx, so - my],
+    [e + mx, so - my],
+    [e + mx, n + my],
+    [w - mx, n + my],
+    [w - mx, so - my],
+  ];
 }
 
-// A robot's path on the 2D map: its [lon, lat] coordinates and the index ranges between recording gaps, computed
-// once. The live trail is cut from them by time and ends at the interpolated pose.
+// A robot's 2D path: [lon, lat] coordinates and the index ranges between recording gaps.
 function mapPath(points) {
   const ll = points.map((p) => [p[2], p[1]]);
   const runs = [];
@@ -565,9 +462,8 @@ function pathRuns(path) {
   return path.runs.filter(([a, b]) => b - a > 1).map(([a, b]) => path.ll.slice(a, b));
 }
 
-// The live trail on the 2D map is the robot's full path cut into pieces of TRAIL_PIECE poses, sent to the map once
-// and switched on with feature state as the clock passes them. Moving the clock then only flips the pieces it
-// crosses and resends the piece in progress (up to the interpolated pose), not the whole path.
+// The 2D trail is the full path in pieces of TRAIL_PIECE poses, switched on with feature state as the clock passes
+// them, so a clock change only resends the piece in progress.
 const TRAIL_PIECE = 50;
 function trailPieces(path) {
   const features = [];
@@ -583,9 +479,7 @@ function trailPieces(path) {
   return { features, pieces };
 }
 
-// Timeline under the maps: one row per robot with its recorded sequences (labelled with the place) and a strip of
-// how many peers it could reach by radio. Each row label shows where the robot is now and its height; click or
-// drag to move the clock.
+// Timeline: one row per robot with its sequences and a strip of how many peers it could reach by radio.
 function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
   const host = document.getElementById("timeline");
   const canvas = document.createElement("canvas");
@@ -618,7 +512,7 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
   const css = () => {
     const st = getComputedStyle(document.documentElement);
     const v = (n) => st.getPropertyValue(n).trim();
-    return { ink: v("--ink"), ink2: v("--ink2"), muted: v("--muted"), rule: v("--rule"), panel: v("--panel") };
+    return { ink: v("--ink"), ink2: v("--ink2"), muted: v("--muted"), rule: v("--rule"), panel: v("--panel"), font: v("--font") };
   };
 
   function drawBase() {
@@ -633,7 +527,7 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
     const g = base.getContext("2d");
     g.scale(dpr, dpr);
     const c = css();
-    g.font = "11px 'IBM Plex Sans', sans-serif";
+    g.font = `11px ${c.font}`;
     // quarter-hour grid
     const q = 900;
     for (let t = Math.ceil(tStart / q) * q; t <= tEnd; t += q) {
@@ -665,7 +559,7 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
           g.rect(x0, y + 5, w, 16);
           g.clip();
           g.fillStyle = c.ink2;
-          g.font = "10px 'IBM Plex Sans', sans-serif";
+          g.font = `10px ${c.font}`;
           g.fillText(sq.place, x0 + 4, y + 16.5);
           g.restore();
         }
@@ -699,12 +593,12 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
       const payload = traj.payloads[String(p)];
       const pose = livePose(payload.points, t);
       ctx.fillStyle = COLORS[p];
-      ctx.font = "600 12.5px 'IBM Plex Sans', sans-serif";
-      ctx.fillText(`P${p} ${payload.robot}`, 10, y + 13);
+      ctx.font = `600 12.5px ${c.font}`;
+      ctx.fillText(`P${p} (${payload.robot})`, 10, y + 13);
       ctx.fillStyle = c.muted;
-      ctx.font = "11.5px 'IBM Plex Sans', sans-serif";
+      ctx.font = `11.5px ${c.font}`;
       const where = placeAt(sequences.payloads[String(p)].sequences, t);
-      ctx.fillText(pose ? `${where} · ${pose[3].toFixed(1)} m` : "not recording", 10, y + 28);
+      ctx.fillText(pose ? where : "not recording", 10, y + 28);
     }
     const x = xOf(t);
     ctx.strokeStyle = c.ink;
@@ -742,6 +636,11 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
     base = null;
     draw();
   });
+  // the canvas text only uses the web font once it has loaded
+  document.fonts.ready.then(() => {
+    base = null;
+    draw();
+  });
   draw(tStart);
   return { draw };
 }
@@ -763,7 +662,7 @@ function initPlayback(traj, sequences, comm) {
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
-  const campus = campusRing(traj);
+  const campus = campusBox(traj);
   const campusBounds = new maplibregl.LngLatBounds();
   if (campus) {
     for (const coord of campus) campusBounds.extend(coord);
@@ -793,25 +692,16 @@ function initPlayback(traj, sequences, comm) {
       const dark = document.documentElement.getAttribute("data-theme") === "dark";
       map.addSource("campus", {
         type: "geojson",
-        data: { type: "Feature", geometry: { type: "Polygon", coordinates: [campus] } },
-      });
-      map.addLayer({
-        id: "campus-fill",
-        type: "fill",
-        source: "campus",
-        paint: {
-          "fill-color": dark ? "#d0d0ca" : "#7a7a74",
-          "fill-opacity": dark ? 0.14 : 0.18,
-        },
+        data: { type: "Feature", geometry: { type: "LineString", coordinates: campus } },
       });
       map.addLayer({
         id: "campus-line",
         type: "line",
         source: "campus",
         paint: {
-          "line-color": dark ? "#f2f2ec" : "#3c3c38",
-          "line-width": 2,
-          "line-opacity": 0.9,
+          "line-color": dark ? "#9a9a9a" : "#6b6b6b",
+          "line-width": 1,
+          "line-dasharray": [4, 3],
         },
       });
     }
@@ -863,7 +753,9 @@ function initPlayback(traj, sequences, comm) {
     t = tNow;
     document.getElementById("clockLabel").textContent = fmtClock(tNow);
     const frac = (tNow - tStart) / (tEnd - tStart);
-    document.getElementById("timeSlider").value = String(Math.round(frac * 1000));
+    const slider = document.getElementById("timeSlider");
+    slider.value = String(Math.round(frac * 1000));
+    setFill(slider);
     if (map.isStyleLoaded()) {
       ensureLayers();
       for (const [pid, state] of Object.entries(markers)) {
@@ -943,85 +835,6 @@ function initPlayback(traj, sequences, comm) {
   return { tStart, tEnd };
 }
 
-function initGantt(sequences) {
-  const canvas = document.getElementById("gantt");
-  const ctx = canvas.getContext("2d");
-  const placeColor = Object.fromEntries(sequences.places.map((p) => [p.id, p.color]));
-  let currentT = sequences.t_start;
-
-  function color() {
-    const styles = getComputedStyle(document.documentElement);
-    return {
-      ink: styles.getPropertyValue("--ink").trim(),
-      ink2: styles.getPropertyValue("--ink2").trim(),
-      panel: styles.getPropertyValue("--panel").trim(),
-    };
-  }
-
-  function draw(tNow = currentT) {
-    currentT = tNow;
-    const c = color();
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = c.panel;
-    ctx.fillRect(0, 0, W, H);
-    const left = 90;
-    const top = 28;
-    const rowH = 56;
-    const t0 = sequences.t_start;
-    const t1 = sequences.t_end;
-    const span = t1 - t0;
-    let isec = 0;
-    let exp = 0;
-    for (let p = 0; p < 5; p++) {
-      const y = top + p * rowH;
-      const payload = sequences.payloads[String(p)];
-      ctx.fillStyle = COLORS[p];
-      ctx.font = "600 13px 'IBM Plex Sans', sans-serif";
-      ctx.fillText(`P${p} ${payload.robot}`, 12, y + 28);
-      for (const s of payload.sequences) {
-        const x = left + ((s.start - t0) / span) * (W - left - 16);
-        const w = Math.max(2, ((s.end - s.start) / span) * (W - left - 16));
-        ctx.fillStyle = placeColor[s.place] || "#ccc";
-        ctx.fillRect(x, y + 10, w, 28);
-        if (tNow >= s.start && tNow <= s.end) {
-          if (s.place === "ISEC") isec += 1;
-          if (s.place === "EXP") exp += 1;
-        }
-        const h = Math.min(10, (s.z_range_m / 30) * 10);
-        ctx.fillStyle = COLORS[p];
-        ctx.globalAlpha = 0.55;
-        ctx.fillRect(x, y + 40, w, Math.max(1, h));
-        ctx.globalAlpha = 1;
-      }
-    }
-    const xNow = left + ((tNow - t0) / span) * (W - left - 16);
-    ctx.strokeStyle = c.ink;
-    ctx.beginPath();
-    ctx.moveTo(xNow, 8);
-    ctx.lineTo(xNow, H - 24);
-    ctx.stroke();
-    ctx.fillStyle = c.ink2;
-    ctx.font = "12px 'IBM Plex Sans', sans-serif";
-    ctx.fillText(`At playhead: ${isec} in ISEC · ${exp} in EXP`, left, H - 8);
-    let lx = left;
-    for (const p of sequences.places) {
-      ctx.fillStyle = p.color;
-      ctx.fillRect(lx, 8, 10, 10);
-      ctx.fillStyle = c.ink2;
-      ctx.fillText(p.id, lx + 14, 17);
-      lx += ctx.measureText(p.id).width + 28;
-    }
-    document.getElementById("ganttNote").textContent =
-      `Playhead ${fmtClock(tNow)} · ${isec} robot${isec === 1 ? "" : "s"} in ISEC, ${exp} in EXP.`;
-  }
-
-  draw(sequences.t_start);
-  window.addEventListener("neuroam-time", (e) => draw(e.detail));
-  window.addEventListener("neuroam-theme", () => draw(currentT));
-}
-
 function initCAD() {
   const host = document.getElementById("cad");
   document.getElementById("cadLegend").innerHTML = Object.entries(CAD_COLORS)
@@ -1040,10 +853,9 @@ function initCAD() {
   renderer.domElement.style.display = "block";
 
   const syncBg = () => {
-    const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    const hex = dark ? 0x242421 : 0xf0efeb;
-    scene.background = new THREE.Color(hex);
-    renderer.setClearColor(hex, 1);
+    const c = new THREE.Color(cssColor("--panel-2"));
+    scene.background = c;
+    renderer.setClearColor(c, 1);
   };
   syncBg();
   window.addEventListener("neuroam-theme", syncBg);
@@ -1277,9 +1089,15 @@ function initCAD() {
     camera.position.copy(views[name].normalize().multiplyScalar(dist)).add(layout.center);
     controls.update();
   }
-  document.querySelectorAll(".cad-ui [data-view]").forEach((btn) => {
-    btn.addEventListener("click", () => setView(btn.dataset.view));
+  const viewButtons = document.querySelectorAll(".cad-ui [data-view]");
+  const markView = (name) => viewButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.view === name));
+  viewButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setView(btn.dataset.view);
+      markView(btn.dataset.view);
+    });
   });
+  controls.addEventListener("start", () => markView(null));
 
   let last = performance.now();
   (function animate(now = performance.now()) {
@@ -1301,14 +1119,14 @@ function initCAD() {
   })();
 }
 
-// World size of a drawn point: a little over the map's 0.3 m voxel, so surfaces close up when near.
+// Point size in meters, a little over the 0.3 m voxel.
 const CLOUD_POINT_M = 0.4;
-// Smallest and largest point on screen, in CSS pixels: far away the map stays visible, up close points stay points.
+// Point size limits on screen, in CSS pixels.
 const CLOUD_MIN_PX = 1.5;
 const CLOUD_MAX_PX = 9;
 
-// Viridis as a degree-6 polynomial per channel (fit to matplotlib's table), shared by the point shader and the
-// legend. The colour scale starts at CLOUD_COLOR_LO, skipping viridis' darkest purple, which is lost on dark.
+// Viridis as a degree-6 polynomial per channel, shared by the point shader and the legend. The scale starts at
+// CLOUD_COLOR_LO to skip the darkest purple.
 const VIRIDIS = [
   [0.2777, 0.0054, 0.3341],
   [0.105, 1.4046, 1.3846],
@@ -1329,7 +1147,7 @@ function viridisCss(t) {
   return `rgb(${rgb.join(",")})`;
 }
 
-// Height legend: the shader's colour ramp from the bottom to the top of the colour range, ticked every 10 m.
+// Height legend, ticked every 10 m.
 function initCloudLegend([lo, hi]) {
   const legend = document.getElementById("cloudLegend");
   if (!legend) return;
@@ -1359,12 +1177,11 @@ async function initCloud(traj3d) {
   if (!host) return;
 
   const scene = new THREE.Scene();
-  // Halo behind each trajectory: white on the light page, the background colour on the dark one.
+  // Trajectory halo: white in the light theme, the background color in the dark one.
   const haloMats = [];
-  const haloColor = () => (document.documentElement.getAttribute("data-theme") === "dark" ? 0x141413 : 0xffffff);
+  const haloColor = () => (document.documentElement.getAttribute("data-theme") === "dark" ? cssColor("--surface") : "#ffffff");
   const syncBg = () => {
-    const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    scene.background = new THREE.Color(dark ? 0x141413 : 0xf4f3ef);
+    scene.background = new THREE.Color(cssColor("--surface"));
     for (const m of haloMats) m.color.set(haloColor());
     dirty = true;
   };
@@ -1386,13 +1203,17 @@ async function initCloud(traj3d) {
   controls.zoomSpeed = 0.8;
   controls.zoomToCursor = true;
   controls.maxPolarAngle = Math.PI / 2 - 0.03; // stay above the ground
+  const hint = document.getElementById("cloudHint");
+  if (hint) {
+    const hide = () => hint.classList.add("is-hidden");
+    renderer.domElement.addEventListener("pointerdown", hide, { once: true });
+    renderer.domElement.addEventListener("wheel", hide, { once: true, passive: true });
+  }
   controls.addEventListener("change", () => {
     dirty = true;
   });
 
-  // Points are drawn as small shaded spheres (as with PyVista's render_points_as_spheres): each sprite is lit as
-  // a ball from the upper left, which gives the map its depth without outlines. Colour is height above the
-  // ground (viridis), read from the levelled world frame, so the legend can give it in metres.
+  // Points are drawn as shaded spheres, colored by height above the ground.
   const pointMat = new THREE.ShaderMaterial({
     uniforms: {
       uSize: { value: CLOUD_POINT_M },
@@ -1453,9 +1274,8 @@ async function initCloud(traj3d) {
     renderer.render(scene, camera);
   })();
 
-  // Ground truth on the map. The poses are in the map's own frame, so they go in the same group as the points
-  // and are levelled with them. Each path is drawn three times: a halo and the robot's colour, both hidden
-  // behind nearer points, then the colour faintly on top of everything, so paths inside buildings still show.
+  // Ground truth on the map: a halo and the robot's color, depth-tested, then a faint copy on top so that paths
+  // inside buildings still show.
   function addCloudTrajectories(traj, mapFrame) {
     const group = new THREE.Group();
     const stroke = (flat, color, width, opacity, order, onTop) => {
@@ -1505,7 +1325,7 @@ async function initCloud(traj3d) {
     const key = document.getElementById("cloudKey");
     if (key) {
       key.innerHTML = Object.entries(traj.payloads)
-        .map(([pid, p]) => `<span><i style="background:${COLORS[pid]}"></i>P${pid} ${p.robot}</span>`)
+        .map(([pid, p]) => `<span><i style="background:${COLORS[pid]}"></i>P${pid} (${p.robot})</span>`)
         .join("");
       key.hidden = false;
     }
@@ -1529,8 +1349,7 @@ async function initCloud(traj3d) {
     const res = await fetch("static/cloud/campus_xyz_u16.bin?v=2");
     if (!res.ok) throw new Error("campus_xyz_u16.bin");
     const q = new Uint16Array(await res.arrayBuffer());
-    // Positions stay quantized on the GPU: the shader reads them in map coordinates through the object's
-    // scale and offset, which also turn the Z-up map into Three.js's Y-up frame.
+    // Positions stay quantized; the object's scale and offset restore map coordinates.
     const lo = new THREE.Vector3(...meta.bbox_min);
     const range = new THREE.Vector3(...meta.bbox_max).sub(lo);
     const geo = new THREE.BufferGeometry();
@@ -1543,9 +1362,7 @@ async function initCloud(traj3d) {
     const mapFrame = new THREE.Group();
     mapFrame.rotation.x = -Math.PI / 2;
     mapFrame.add(points);
-    // The map's frame is tilted about 1.6 degrees from gravity. Level it with the fitted ground plane
-    // z = a x + b y + c: turn the plane's normal to vertical and drop the plane to y = 0, so that world y is
-    // height above the ground.
+    // Level the map with its fitted ground plane z = a x + b y + c, so that world y is height above the ground.
     const toView = (v) => new THREE.Vector3(v[0], v[2], -v[1]);
     const [ga, gb, gc] = meta.ground_plane;
     const gn = Math.hypot(ga, gb, 1);
@@ -1584,10 +1401,10 @@ async function initCloud(traj3d) {
     resetView();
     document.getElementById("cloudReset")?.addEventListener("click", resetView);
 
-    const millions = (meta.source_points / 1e6).toFixed(0);
     const note = document.getElementById("cloudNote");
     if (note) {
-      note.textContent = `${meta.count.toLocaleString()} points at ${meta.voxel_m} m from the ${millions} million of the reference map, outliers removed. Colour is height above the ground. Drag to orbit, right-drag to pan, scroll to zoom.`;
+      const m = (v) => `${Math.round(v / 1e6)}M`;
+      note.textContent = `Reference map of the campus, colored by height above the ground. The point cloud is sparsified from ${m(meta.source_points)} to ${m(meta.count)} points to support browser rendering.`;
     }
     if (status) status.hidden = true;
   } catch (err) {
@@ -1610,15 +1427,12 @@ function mapNorth(traj) {
 function initMap3D(traj3d, groundPlane, north = [0, 1]) {
   const host = document.getElementById("map3d");
   if (!host) return;
-  // Ground truth is in the campus map frame: x, y horizontal and z up, right-handed. Three.js is Y-up, so a map
-  // point (x, y, z) goes to (x, z, -y); taking (x, z, y) would mirror the campus. Heights are levelled with the
-  // map's ground plane (its frame is tilted about 1.6 degrees) and exaggerated 1.5x.
+  // Map frame is Z-up and three.js Y-up: (x, y, z) -> (x, z, -y). Heights are leveled and exaggerated 1.5x.
   const [ga, gb] = groundPlane || [0, 0];
   const Z_EXAG = 1.5;
   const scene = new THREE.Scene();
   const syncBg = () => {
-    const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    scene.background = new THREE.Color(dark ? 0x1c1c1a : 0xf6f5f2);
+    scene.background = new THREE.Color(cssColor("--viewer"));
   };
   syncBg();
   window.addEventListener("neuroam-theme", syncBg);
@@ -1654,9 +1468,7 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
   for (const payload of Object.values(traj3d.payloads)) {
     for (const p of payload.points) reach = Math.max(reach, Math.hypot(...toScene(p)));
   }
-  // Home view from the south, looking north, as the 2D map beside it is drawn (map south (-n) in scene coordinates
-  // is (-n.x, +n.y), since scene z = -map y).
-  // Narrow panes move the camera back, so the whole campus stays in the narrower horizontal field of view.
+  // Home view from the south, looking north like the 2D map; narrow panes move the camera back.
   let moved = false;
   function setHome() {
     const k = Math.max(1, 1.3 / Math.max(camera.aspect, 0.3));
@@ -1714,8 +1526,7 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
     const liveLines = runs.map((segment) => {
       const flat = [];
       for (const p of segment) flat.push(...toScene(p));
-      // The coloured trail runs over the same points as the grey path: the grey writes no depth and is drawn first,
-      // so it never shows through the trail.
+      // The gray path writes no depth and draws first, so it never shows through the trail.
       const gtLine = makeStroke(flat, GT_COLOR, 2, 0.55);
       gtLine.material.depthWrite = false;
       scene.add(gtLine);
@@ -1773,9 +1584,7 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
 // Robot names as in the paper: "P0 (Spot)" ... "P4 (Go2)".
 const ROBOT_LABEL = (c) => `P${c.payload} (${c.robot})`;
 
-// Scenes in motion and hard cases: grids of short clips, each one continuous shot that loops on its own. A clip loads
-// and plays only while it is on screen (with reduced motion, not at all). Clicking a clip opens it larger, with
-// controls and its full caption.
+// Scene and hard-case clips: each plays only while on screen; a click opens it larger.
 function initScenes(sceneClips, hardClips) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const robot = (c) => `<b style="color:${COLORS[c.payload]}">${ROBOT_LABEL(c)}</b>`;
@@ -1783,14 +1592,14 @@ function initScenes(sceneClips, hardClips) {
     {
       host: document.getElementById("sceneGrid"),
       clips: sceneClips.clips || [],
-      tile: (c) => `${robot(c)}<span>${c.caption}</span><em>${c.speed}</em>`,
-      full: (c) => `${robot(c)}, ${c.caption}. Left camera, ${c.speed}.`,
+      tile: (c) => `${robot(c)}<span>${c.caption}</span>`,
+      full: (c) => `${robot(c)}, ${c.caption}. Left camera.`,
     },
     {
       host: document.getElementById("hardGrid"),
       clips: hardClips.clips || [],
-      tile: (c) => `<b>${c.caption}</b><span>${c.text}</span><em>${robot(c)}, ${c.speed}</em>`,
-      full: (c) => `<b>${c.caption}.</b> ${c.text} ${robot(c)}, left camera, ${c.speed}.`,
+      tile: (c) => `<b>${c.caption}</b><span>${c.text}</span><em>${robot(c)}</em>`,
+      full: (c) => `<b>${c.caption}.</b> ${c.text} ${robot(c)}, left camera.`,
     },
   ];
 
@@ -1868,17 +1677,14 @@ function initScenes(sceneClips, hardClips) {
   }
 }
 
-// Ground-truth revisits: the five robots' ground truth in 3D (grey), with one dot per revisit at the middle of its
-// later pass, in the robot's colour within a robot and in ink between robots. Clicking a dot draws both passes;
-// the table filters the dots to one robot or one pair. Same frame, levelling and height exaggeration as the
-// playback's 3D view.
+// Ground-truth revisits: one dot per revisit at the middle of its later pass. A dot draws both passes; the table
+// filters by robot or pair.
 function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
   const host = document.getElementById("revisit3d");
   if (!host || !data?.revisits?.length) return;
   const items = data.revisits;
   const robotName = (p) => traj3d.payloads[String(p)]?.robot || `P${p}`;
   const label = (p) => `<b style="color:${COLORS[p]}">P${p} (${robotName(p)})</b>`;
-  const isDark = () => document.documentElement.getAttribute("data-theme") === "dark";
   const [ga, gb] = groundPlane || [0, 0];
   const Z_EXAG = 1.5;
 
@@ -1897,7 +1703,7 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
   const toScene = (x, y, z) => [x - cx, (z - ga * x - gb * y) * Z_EXAG, -(y - cy)];
 
   const scene = new THREE.Scene();
-  const syncBg = () => (scene.background = new THREE.Color(isDark() ? 0x1c1c1a : 0xf6f5f2));
+  const syncBg = () => (scene.background = new THREE.Color(cssColor("--viewer")));
   syncBg();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 8000);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -1927,7 +1733,7 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
     return line;
   }
 
-  // Grey ground truth of all five robots.
+  // Gray ground truth of all five robots.
   let reach = 40;
   for (const payload of Object.values(traj3d.payloads)) {
     let run = [];
@@ -1993,21 +1799,19 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
   const dots = new THREE.Points(geo, dotMat);
   dots.renderOrder = 2;
   scene.add(dots);
-  // The dot shader writes its colour straight to the canvas, so it takes sRGB components (THREE.Color would
-  // convert them to linear and darken them).
+  // The dot shader writes sRGB directly (THREE.Color would linearize it).
   const rgb = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
-  function colourDots() {
-    const ink = rgb(isDark() ? "#ecece8" : "#1f1f1e");
+  function colorDots() {
+    const ink = rgb(cssColor("--ink"));
     items.forEach((r, i) => col.set(r.kind === "intra" ? rgb(COLORS[r.p]) : ink, i * 3));
-    dotMat.uniforms.uRing.value.setRGB(...rgb(isDark() ? "#1c1c1a" : "#f6f5f2"));
+    dotMat.uniforms.uRing.value.setRGB(...rgb(cssColor("--viewer")));
     geo.attributes.aColor.needsUpdate = true;
   }
-  colourDots();
+  colorDots();
 
-  // Home view from the south, as in the playback's 3D view, fitted to the revisits: the camera looks at the middle
-  // of their extent across the view and stands back until every one of them sits inside 92 % of the frame.
+  // Home view from the south, fitted so that every revisit sits inside 92 % of the frame.
   const viewDir = new THREE.Vector3(-north[0], 0.55, north[1]).normalize();
-  const centre = new THREE.Vector3();
+  const center = new THREE.Vector3();
   const home = new THREE.Vector3();
   let moved = false;
   function setHome() {
@@ -2017,32 +1821,32 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
     const xs = pts.map((v) => v.dot(right)), ys = pts.map((v) => v.dot(up));
     const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
     const mid = pts.reduce((a, v) => a + v.dot(viewDir), 0) / N;
-    centre.copy(right).multiplyScalar(mx).addScaledVector(up, my).addScaledVector(viewDir, mid);
+    center.copy(right).multiplyScalar(mx).addScaledVector(up, my).addScaledVector(viewDir, mid);
     const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.92, th = tv * camera.aspect;
     let d = 20;
     for (const v of pts) {
-      const rel = v.clone().sub(centre);
+      const rel = v.clone().sub(center);
       d = Math.max(d, rel.dot(viewDir) + Math.abs(rel.dot(right)) / th, rel.dot(viewDir) + Math.abs(rel.dot(up)) / tv);
     }
-    // Perspective makes the near side larger: project through the camera a few times, recentre and rescale.
+    // Refine for perspective: project, recenter and rescale a few times.
     for (let k = 0; k < 4; k++) {
-      camera.position.copy(viewDir).multiplyScalar(d).add(centre);
-      camera.lookAt(centre);
+      camera.position.copy(viewDir).multiplyScalar(d).add(center);
+      camera.lookAt(center);
       camera.updateMatrixWorld();
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const v of pts) {
         const q = v.clone().project(camera);
         x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
       }
-      centre.addScaledVector(right, ((x0 + x1) / 2) * d * (th / 0.92)).addScaledVector(up, ((y0 + y1) / 2) * d * (tv / 0.92));
+      center.addScaledVector(right, ((x0 + x1) / 2) * d * (th / 0.92)).addScaledVector(up, ((y0 + y1) / 2) * d * (tv / 0.92));
       d *= Math.max((x1 - x0) / 2, (y1 - y0) / 2) / 0.92;
     }
-    home.copy(viewDir).multiplyScalar(d).add(centre);
+    home.copy(viewDir).multiplyScalar(d).add(center);
   }
   function resetView() {
     setHome();
     camera.position.copy(home);
-    controls.target.copy(centre);
+    controls.target.copy(center);
     controls.update();
     moved = false;
   }
@@ -2069,7 +1873,6 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
   };
 
   const info = document.getElementById("revisitInfo");
-  const intra = items.filter((r) => r.kind === "intra").length;
   function describe() {
     if (selected >= 0) {
       const r = items[selected];
@@ -2085,7 +1888,7 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
         ? `<p>${label(filter[0])}: ${k} intra-robot revisits.</p>`
         : `<p>${label(filter[1])} and ${label(filter[0])}: ${k} inter-robot revisits.</p>`;
     }
-    return `<p>All ${N} revisits: ${intra} intra-robot and ${N - intra} inter-robot.</p>`;
+    return "";
   }
 
   function apply() {
@@ -2133,7 +1936,7 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
   for (let b = 0; b < 5; b++) table += `<th scope="col" style="color:${COLORS[b]}">P${b}</th>`;
   table += `</tr></thead><tbody>`;
   for (let a = 0; a < 5; a++) {
-    table += `<tr><th scope="row"><span style="color:${COLORS[a]}">P${a}</span> ${robotName(a)}</th>`;
+    table += `<tr><th scope="row"><span style="color:${COLORS[a]}">P${a}</span> (${robotName(a)})</th>`;
     for (let b = 0; b < 5; b++) {
       if (b > a) {
         table += `<td></td>`;
@@ -2190,7 +1993,7 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
 
   window.addEventListener("neuroam-theme", () => {
     syncBg();
-    colourDots();
+    colorDots();
     requestRender();
   });
 
@@ -2233,7 +2036,6 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
 
 async function main() {
   initTheme();
-  initHeroParallax();
   const [platforms, traj3d, sequences, comm, sceneClips, hardClips, cloudMeta, revisits] = await Promise.all([
     loadJSON("static/data/platforms.json"),
     loadJSON("static/data/trajectories.json?v=2"),

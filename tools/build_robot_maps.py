@@ -5,12 +5,12 @@ Writes static/images/robots/maps/<slug>.webp (the panel beside the table) and <s
 opened on click).
 
 Source: paper_scripts/Teaser_fig/<slug>.png, the author's screenshots behind Fig. 1 (5093 x 2856). Every pixel there
-is either empty or the robot's colour at one alpha, so each map is a mask. It is cropped to its content as
-paper_scripts/proto_teaser.py prep() crops it, drawn in the page's colour for that robot (Fig. 1 uses slightly different
+is either empty or the robot's color at one alpha, so each map is a mask. It is cropped to its content as
+paper_scripts/proto_teaser.py prep() crops it, drawn in the page's color for that robot (Fig. 1 uses slightly different
 hues), and scaled down onto white: the page shows the maps on a white tile in both themes, as it does the robot photos,
 and with the points in a transparent layer the files are three to four times larger.
 
-    python tools/build_robot_maps.py [--src /path/to/Teaser_fig]
+    python3 tools/build_robot_maps.py --src /path/to/paper_scripts/Teaser_fig
 """
 from __future__ import annotations
 
@@ -30,12 +30,12 @@ OUT = Path(__file__).resolve().parent.parent / "static" / "images" / "robots" / 
 
 
 def load_mask(path: Path) -> np.ndarray:
-    """True where the screenshot shows a point: the most common non-empty colour (a few stray grey pixels are not)."""
+    """True where the screenshot shows a point: the most common non-empty color (a few stray gray pixels are not)."""
     a = np.asarray(Image.open(path).convert("RGBA"))
     packed = (a[..., 0].astype(np.uint32) << 16) | (a[..., 1].astype(np.uint32) << 8) | a[..., 2]
     on = a[..., 3] > 0
-    colours, counts = np.unique(packed[on], return_counts=True)
-    return on & (packed == colours[np.argmax(counts)])
+    colors, counts = np.unique(packed[on], return_counts=True)
+    return on & (packed == colors[np.argmax(counts)])
 
 
 def crop_box(mask: np.ndarray, pad: int = 30, q: float = 0.4) -> tuple[int, int, int, int]:
@@ -48,7 +48,7 @@ def crop_box(mask: np.ndarray, pad: int = 30, q: float = 0.4) -> tuple[int, int,
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--src", type=Path, default=Path("/home/thor/Projects/NeuROAM/paper_scripts/Teaser_fig"))
+    ap.add_argument("--src", type=Path, required=True, help="paper_scripts/Teaser_fig, the screenshots behind Fig. 1")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     for pid, slug in SLUG.items():

@@ -14,7 +14,7 @@ Reads the release's revisit lists (payloadN/ground_truth/payloadN_revisits.csv, 
 The passes are stored as times, not points: the page draws them from the full-rate ground truth in trajectories.json
 (tools/build_trajectories.py), so they follow the path exactly. Times are rounded to 10 ms, as in that file.
 
-    python3 tools/build_revisits.py [--release /media/thor/NeuROAM/NeuROAM_2025_11_19]
+    python3 tools/build_revisits.py --release /path/to/NeuROAM_2025_11_19
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def span(t: np.ndarray) -> list[float]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--release", type=Path, default=Path("/media/thor/NeuROAM/NeuROAM_2025_11_19"))
+    ap.add_argument("--release", type=Path, required=True, help="the release folder, NeuROAM_2025_11_19")
     args = ap.parse_args()
 
     gt = {p: load_gt(args.release, p) for p in range(5)}

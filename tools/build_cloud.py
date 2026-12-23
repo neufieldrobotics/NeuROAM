@@ -10,17 +10,17 @@ Reads every point of campus_reference_map/merged.pcd (binary PCD, x y z rgb floa
 
 Writes static/cloud/campus_xyz_u16.bin (x y z as little-endian uint16, quantized over the bounding box,
 about 5 mm steps) and static/cloud/campus_meta.json (bounding box, point counts, the ground plane and height
-range used for colour, the mean point and robust extent for the home view). The page computes colour from
-height, so no colour file is stored.
+range used for color, the mean point and robust extent for the home view). The page computes color from
+height, so no color file is stored.
 
 The map's frame is not level: its z axis is tilted about 1.6 degrees from gravity, so the ground climbs
 about 15 m across campus. The script fits a plane to the ground (the lowest points of each 10 m cell, refit
 without the cells that sit well above it) and stores it; the page levels the map with it for display, so
-that colour is height above the ground. The stored points stay in the map's own frame.
+that color is height above the ground. The stored points stay in the map's own frame.
 
 Needs numpy and open3d. Peak memory is about 15 GB:
 
-    python3 tools/build_cloud.py --pcd /media/thor/NeuROAM/NeuROAM_2025_11_19/campus_reference_map/merged.pcd
+    python3 tools/build_cloud.py --pcd /path/to/NeuROAM_2025_11_19/campus_reference_map/merged.pcd
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ GROUND_CELL_M = 10.0
 GROUND_PCT = 3          # ground height of a cell = this percentile of its z
 GROUND_MIN_POINTS = 100
 GROUND_ABOVE_M = 1.0    # cells further above the plane than this are dropped from the refit
-COLOR_STEP_M = 5        # top of the colour range = 98th height percentile, rounded up to this step
+COLOR_STEP_M = 5        # top of the color range = 98th height percentile, rounded up to this step
 
 
 def read_pcd(path: Path) -> np.ndarray:
@@ -149,7 +149,7 @@ def main() -> None:
     height = (web[:, 2] - a * web[:, 0] - b * web[:, 1] - c) / np.sqrt(a * a + b * b + 1)
     h_top = float(np.ceil(np.percentile(height, 98) / COLOR_STEP_M) * COLOR_STEP_M)
     tilt = float(np.degrees(np.arctan(np.hypot(a, b))))
-    print(f"ground plane z = {a:.5f} x + {b:.5f} y + {c:.3f} (tilt {tilt:.2f} deg); colour 0..{h_top:.0f} m")
+    print(f"ground plane z = {a:.5f} x + {b:.5f} y + {c:.3f} (tilt {tilt:.2f} deg); color 0..{h_top:.0f} m")
     meta = {
         "count": int(len(web)),
         "source_points": int(len(pts)),
@@ -167,7 +167,7 @@ def main() -> None:
         # z = a x + b y + c in the map frame; the page levels the map with it for display
         "ground_plane": [round(float(a), 6), round(float(b), 6), round(float(c), 4)],
         "ground_tilt_deg": round(tilt, 2),
-        # colour range, metres above the ground plane
+        # color range, meters above the ground plane
         "height_color": [0.0, h_top],
     }
     (OUT / "campus_meta.json").write_text(json.dumps(meta, indent=2) + "\n")

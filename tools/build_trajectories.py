@@ -5,9 +5,9 @@ Every pose of every robot is kept, at the ground truth's full 10 Hz, from the re
 (payloadN/ground_truth/merged/*.tum; P3 and P4 have three segments each). Positions stay in the ground-truth map frame
 (x, y horizontal, z up), rounded to the millimetre; times are UTC seconds rounded to 10 ms. The page draws the 3D views
 from these points and places the same points on the 2D map with the georeference stored in the file: a 2D similarity
-fitted to P2's GNSS fixes, mapping map-frame (x, y) to Web Mercator metres, mercator = K * R @ (x, y) + t.
+fitted to P2's GNSS fixes, mapping map-frame (x, y) to Web Mercator meters, mercator = K * R @ (x, y) + t.
 
-    python3 tools/build_trajectories.py [--release /media/thor/NeuROAM/NeuROAM_2025_11_19] [--georef georef.json]
+    python3 tools/build_trajectories.py --release /path/to/NeuROAM_2025_11_19 --georef /path/to/georef.json
 """
 from __future__ import annotations
 
@@ -39,9 +39,9 @@ def load_gt(release: Path, p: int) -> np.ndarray:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--release", type=Path, default=Path("/media/thor/NeuROAM/NeuROAM_2025_11_19"))
-    ap.add_argument("--georef", type=Path,
-                    default=Path("/media/thor/NeuROAM_results/NeuROAM_results/figure_data/comm/georef.json"))
+    ap.add_argument("--release", type=Path, required=True, help="the release folder, NeuROAM_2025_11_19")
+    ap.add_argument("--georef", type=Path, required=True,
+                    help="georef.json, the 2D similarity from the map frame to Web Mercator fitted to P2's GNSS")
     args = ap.parse_args()
 
     g = json.loads(args.georef.read_text())
