@@ -165,40 +165,25 @@ function initHeroParallax() {
   onScroll();
 }
 
-// Overview: the dataset totals, one card per robot with its photo and numbers, and the sensors of the payload.
+// Overview cards: each robot's photo, name and figures, the figures as one plain line.
 function renderOverview(platforms) {
   const host = document.getElementById("overviewBody");
   if (!host) return;
-  const T = platforms.totals;
-  const figure = (value, label) => `<div><b>${value}</b><span>${label}</span></div>`;
-  const totals = [
-    figure(T.sequences, "sequences"),
-    figure(`${T.hours} h`, "duration"),
-    figure(`${T.km} km`, "distance"),
-    figure(T.floors, "floors"),
-    figure(T.elevators, "elevator rides"),
-  ];
-  const cards = platforms.platforms.map((p) => {
-    const photo = ROBOT_PHOTOS[p.id];
-    return `<figure class="ov-card" style="--accent:${COLORS[p.id]}">
+  host.className = "ov-cards";
+  host.innerHTML = platforms.platforms
+    .map((p) => {
+      const photo = ROBOT_PHOTOS[p.id];
+      return `<figure class="ov-card" style="--accent:${COLORS[p.id]}">
         <div class="ov-photo">
           <img src="${photo.file}" alt="P${p.id} ${p.robot} with the NeuROAM payload" width="${photo.w}" height="${photo.h}" loading="lazy">
         </div>
         <figcaption>
-          <div class="ov-name"><b>P${p.id}</b> ${p.robot}</div>
-          <div class="ov-figures">
-            ${figure(p.sequences, "sequences")}
-            ${figure(`${Math.round(p.duration_min)} min`, "duration")}
-            ${figure(`${p.distance_km} km`, "distance")}
-          </div>
+          <span class="ov-name"><b>P${p.id}</b> ${p.robot}</span>
+          <span class="ov-figs">${p.sequences}&nbsp;sequences, ${Math.round(p.duration_min)}&nbsp;min, ${p.distance_km}&nbsp;km</span>
         </figcaption>
       </figure>`;
-  });
-  const sensors = platforms.sensors.map((x) => `<span><b>${x.name}</b> ${x.rate}</span>`);
-  host.innerHTML = `
-    <div class="ov-totals">${totals.join("")}</div>
-    <div class="ov-cards">${cards.join("")}</div>
-    <p class="ov-sensors"><span class="ov-sensors-lead">Sensors on every robot</span>${sensors.join("")}</p>`;
+    })
+    .join("");
 }
 
 function interpolatePose(points, t) {
