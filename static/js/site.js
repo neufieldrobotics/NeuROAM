@@ -195,19 +195,19 @@ function initHeroParallax() {
 }
 
 // Overview: the dataset totals, then one card per robot (suggested by Zihao). Clicking a card opens the platform
-// table below the cards with that robot's row highlighted; each row carries the robot's own map from the paper's
+// table below the cards with that robot's row highlighted, and beside the table the robot's own map from the paper's
 // Fig. 1, which opens larger on click.
 const LOCOMOTION = { 0: "Legged", 1: "Wheeled", 2: "Wheeled", 3: "Wheel-legged", 4: "Legged" };
-// tools/build_robot_maps.py: <slug>.webp for the table, <slug>_large.webp for the larger view
+// tools/build_robot_maps.py: <slug>.webp beside the table, <slug>_large.webp for the larger view
 const ROBOT_MAPS = {
-  0: { slug: "spot", w: 360, h: 267 },
-  1: { slug: "scout", w: 360, h: 294 },
-  2: { slug: "hunter", w: 360, h: 285 },
-  3: { slug: "go2w", w: 360, h: 303 },
-  4: { slug: "go2", w: 360, h: 259 },
+  0: { slug: "spot", w: 960, h: 711 },
+  1: { slug: "scout", w: 960, h: 784 },
+  2: { slug: "hunter", w: 960, h: 760 },
+  3: { slug: "go2w", w: 960, h: 808 },
+  4: { slug: "go2", w: 960, h: 691 },
 };
 const ROBOT_MAP_DIR = "static/images/robots/maps/";
-const ROBOT_MAP_V = "?v=1";
+const ROBOT_MAP_V = "?v=2";
 
 function renderOverview(platforms) {
   const totalsHost = document.getElementById("ovTotals");
@@ -232,12 +232,6 @@ function renderOverview(platforms) {
     const ph = ROBOT_PHOTOS[p.id];
     return `<img src="${ph.file}" alt="P${p.id} ${p.robot} with the NeuROAM payload" width="${ph.w}" height="${ph.h}" loading="lazy">`;
   };
-  const map = (p) => {
-    const m = ROBOT_MAPS[p.id];
-    return `<button type="button" class="ov-map" data-pid="${p.id}" aria-label="Enlarge the map of P${p.id} ${p.robot}">
-      <img src="${ROBOT_MAP_DIR}${m.slug}.webp${ROBOT_MAP_V}" alt="Point cloud map of P${p.id} ${p.robot}" width="${m.w}" height="${m.h}" loading="lazy">
-    </button>`;
-  };
   host.className = "ov-pick";
   host.innerHTML = `
     <div class="ov-cards">${P.map(
@@ -248,23 +242,29 @@ function renderOverview(platforms) {
     ).join("")}</div>
     <div class="ov-drop" id="ovDrop" inert>
       <div class="ov-drop-clip">
-        <div class="ov-drop-body">
+        <div class="ov-detail">
           <div class="table-wrap">
             <table class="ov-table">
-              <thead><tr><th>Robot</th><th class="ov-loc">Locomotion</th><th class="num">Sequences</th><th class="num">Duration</th><th class="num">Distance</th><th class="ov-map-col">Map</th></tr></thead>
+              <thead><tr><th>Robot</th><th class="ov-loc">Locomotion</th><th class="num">Sequences</th><th class="num">Duration</th><th class="num">Distance</th></tr></thead>
               <tbody>${P.map(
                 (p) => `<tr data-pid="${p.id}" style="--accent:${COLORS[p.id]}">
-                  <td class="ov-table-name"><b>P${p.id}</b> ${p.robot}<span class="ov-inline">${LOCOMOTION[p.id]}<br>${p.sequences}&nbsp;sequences, ${Math.round(p.duration_min)}&nbsp;min, ${p.distance_km.toFixed(2)}&nbsp;km</span></td>
+                  <td class="ov-table-name"><b>P${p.id}</b> ${p.robot}<span class="ov-inline">${LOCOMOTION[p.id]}</span></td>
                   <td class="ov-loc">${LOCOMOTION[p.id]}</td>
                   <td class="num">${p.sequences}</td>
                   <td class="num">${Math.round(p.duration_min)}&nbsp;min</td>
                   <td class="num">${p.distance_km.toFixed(2)}&nbsp;km</td>
-                  <td class="ov-map-col">${map(p)}</td>
                 </tr>`
               ).join("")}</tbody>
-              <tfoot><tr><td>Total<span class="ov-inline">${T.sequences}&nbsp;sequences, ${Math.round(minutes)}&nbsp;min, ${T.km}&nbsp;km</span></td><td class="ov-loc"></td><td class="num">${T.sequences}</td><td class="num">${Math.round(minutes)}&nbsp;min</td><td class="num">${T.km}&nbsp;km</td><td></td></tr></tfoot>
+              <tfoot><tr><td>Total</td><td class="ov-loc"></td><td class="num">${T.sequences}</td><td class="num">${Math.round(minutes)}&nbsp;min</td><td class="num">${T.km}&nbsp;km</td></tr></tfoot>
             </table>
           </div>
+          <button type="button" class="ov-mapview" aria-label="Enlarge the map">
+            ${P.map((p) => {
+              const m = ROBOT_MAPS[p.id];
+              return `<img data-src="${ROBOT_MAP_DIR}${m.slug}.webp${ROBOT_MAP_V}" alt="Point cloud map of P${p.id} ${p.robot}" width="${m.w}" height="${m.h}">`;
+            }).join("")}
+            <span class="ov-mapcap"><span class="ov-mapname"></span><span class="ov-maphint">Click to enlarge</span></span>
+          </button>
         </div>
       </div>
     </div>`;
@@ -272,14 +272,20 @@ function renderOverview(platforms) {
   const cards = [...host.querySelectorAll(".ov-card")];
   const rows = [...host.querySelectorAll("tbody tr")];
   const drop = host.querySelector(".ov-drop");
+  const mapView = host.querySelector(".ov-mapview");
+  const maps = [...mapView.querySelectorAll("img")];
+  const mapName = mapView.querySelector(".ov-mapname");
   let selected = null;
 
-  // The notch on top of the table points at the selected card.
-  const placeNotch = () => {
-    if (selected === null) return;
-    const c = cards[selected].getBoundingClientRect();
-    const x = c.left + c.width / 2 - drop.getBoundingClientRect().left;
-    drop.style.setProperty("--notch-x", `${x.toFixed(1)}px`);
+  // The map beside the table follows the selection; each map loads the first time its robot is picked.
+  const showMap = (pid) => {
+    const img = maps[pid];
+    if (!img.getAttribute("src")) img.src = img.dataset.src;
+    maps.forEach((m, i) => m.classList.toggle("on", i === pid));
+    const p = P[pid];
+    mapView.style.setProperty("--accent", COLORS[pid]);
+    mapView.setAttribute("aria-label", `Enlarge the map of P${p.id} ${p.robot}`);
+    mapName.innerHTML = `<b>P${p.id}</b> ${p.robot}, point cloud map`;
   };
 
   const select = (pid) => {
@@ -292,11 +298,10 @@ function renderOverview(platforms) {
       c.setAttribute("aria-expanded", String(i === pid));
     });
     rows.forEach((r, i) => r.classList.toggle("on", i === pid));
-    placeNotch();
+    if (pid === null) return;
+    showMap(pid);
     // Bring the table into view once it has opened, if it ended up below the fold.
-    if (pid !== null && opening) {
-      setTimeout(() => drop.scrollIntoView({ block: "nearest", behavior: "smooth" }), 320);
-    }
+    if (opening) setTimeout(() => drop.scrollIntoView({ block: "nearest", behavior: "smooth" }), 320);
   };
 
   cards.forEach((c, i) => c.addEventListener("click", () => select(selected === i ? null : i)));
@@ -307,24 +312,22 @@ function renderOverview(platforms) {
       select(null);
     }
   });
-  window.addEventListener("resize", placeNotch, { passive: true });
 
-  // A map opens larger in a dialog.
+  // The map opens larger in a dialog.
   const dialog = document.getElementById("mapDialog");
   if (dialog?.showModal) {
     const dImg = dialog.querySelector("img");
     const dCaption = dialog.querySelector(".clip-caption");
-    host.querySelectorAll(".ov-map").forEach((b) =>
-      b.addEventListener("click", () => {
-        const p = P[Number(b.dataset.pid)];
-        const m = ROBOT_MAPS[p.id];
-        dImg.src = `${ROBOT_MAP_DIR}${m.slug}_large.webp${ROBOT_MAP_V}`;
-        dImg.alt = `Point cloud map of P${p.id} ${p.robot}`;
-        dImg.style.aspectRatio = `${m.w} / ${m.h}`;
-        dCaption.innerHTML = `<b style="color:${COLORS[p.id]}">P${p.id}</b> ${p.robot}, point cloud map`;
-        dialog.showModal();
-      })
-    );
+    mapView.addEventListener("click", () => {
+      if (selected === null) return;
+      const p = P[selected];
+      const m = ROBOT_MAPS[p.id];
+      dImg.src = `${ROBOT_MAP_DIR}${m.slug}_large.webp${ROBOT_MAP_V}`;
+      dImg.alt = `Point cloud map of P${p.id} ${p.robot}`;
+      dImg.style.aspectRatio = `${m.w} / ${m.h}`;
+      dCaption.innerHTML = `<b style="color:${COLORS[p.id]}">P${p.id}</b> ${p.robot}, point cloud map`;
+      dialog.showModal();
+    });
     dialog.addEventListener("close", () => dImg.removeAttribute("src"));
     dialog.addEventListener("click", (e) => {
       if (e.target === dialog) dialog.close();

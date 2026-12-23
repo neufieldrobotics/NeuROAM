@@ -1798,7 +1798,6 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
 }
 
 .ov-drop {
-  position: relative;
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 0.3s ease;
@@ -1813,25 +1812,12 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   overflow: hidden;
 }
 
-.ov-drop-body {
-  position: relative;
+/* the table, and beside it the selected robot's map */
+.ov-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0.75rem;
   padding-top: 0.75rem;
-}
-
-/* notch under the selected card */
-.ov-drop-body::before {
-  content: "";
-  position: absolute;
-  top: calc(0.75rem - 7px);
-  left: calc(var(--notch-x, 50%) - 7px);
-  width: 14px;
-  height: 14px;
-  background: var(--panel-2);
-  border-left: 1px solid var(--rule);
-  border-top: 1px solid var(--rule);
-  transform: translateY(1px) rotate(45deg);
-  transition: left 0.25s ease;
-  z-index: 1;
 }
 
 .ov-table th,
@@ -1839,80 +1825,9 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   white-space: nowrap;
 }
 
-.ov-table tbody td {
-  vertical-align: middle;
-}
-
-/* each robot's own map, on white in both themes like the robot photos; opens larger on click */
-.ov-table .ov-map-col {
-  width: 1%;
-}
-
-.ov-table td.ov-map-col {
-  padding-top: 0.4rem;
-  padding-bottom: 0.4rem;
-}
-
-.ov-map {
-  display: block;
-  padding: 0.25rem;
-  border: 1px solid var(--rule);
-  background: #ffffff;
-  cursor: zoom-in;
-}
-
-.ov-map img {
-  display: block;
-  width: auto;
-  max-width: none;
-  height: 96px;
-}
-
-.ov-map:hover {
-  border-color: var(--accent);
-}
-
-.ov-map:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.ov-inline {
-  display: none;
-}
-
-/* Phones: two columns, the robot with its locomotion and figures as plain lines, and its map */
-@media (max-width: 560px) {
-  .ov-table .ov-loc,
-  .ov-table .num {
-    display: none;
-  }
-
-  .ov-table td.ov-table-name,
-  .ov-table tfoot td:first-child {
-    white-space: normal;
-  }
-
-  .ov-inline {
-    display: block;
-    margin-top: 0.15rem;
-    font-size: 0.8rem;
-    line-height: 1.45;
-    color: var(--ink2);
-  }
-
-  .ov-map img {
-    height: 72px;
-  }
-}
-
-.map-dialog img {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 80vh;
-  object-fit: contain;
-  background: #ffffff;
+.ov-table td {
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
 }
 
 .ov-table th.num,
@@ -1950,10 +1865,85 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   color: var(--ink2);
 }
 
+.ov-inline {
+  display: none;
+}
+
+/* the map: on white in both themes, like the robot photos; the maps are stacked and cross-fade */
+.ov-mapview {
+  position: relative;
+  display: block;
+  min-height: 16rem;
+  padding: 0;
+  font: inherit;
+  border: 1px solid var(--rule);
+  background: #ffffff;
+  cursor: zoom-in;
+  transition: border-color 0.15s ease;
+}
+
+.ov-mapview img {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  width: calc(100% - 1.5rem);
+  max-width: none;
+  height: calc(100% - 2.9rem);
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.ov-mapview img.on {
+  opacity: 1;
+}
+
+.ov-mapcap {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.55rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.78rem;
+  color: #55554f;
+  text-align: left;
+}
+
+.ov-mapcap b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ov-maphint {
+  color: #8a8a85;
+}
+
+.ov-mapview:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ov-mapview:hover {
+    border-color: var(--accent);
+  }
+}
+
+.map-dialog img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 80vh;
+  object-fit: contain;
+  background: #ffffff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ov-drop,
-  .ov-drop-body::before,
   .ov-chev,
+  .ov-mapview img,
   .ov-table tbody tr,
   .ov-table tbody td:first-child {
     transition: none;
@@ -1968,16 +1958,45 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   .ov-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
-  /* the cards wrap onto several rows, so a notch would point at the wrong one */
-  .ov-drop-body::before {
-    display: none;
+/* narrow: the map goes under the table */
+@media (max-width: 760px) {
+  .ov-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ov-mapview {
+    min-height: 0;
+    aspect-ratio: 4 / 3;
   }
 }
 
+/* phones: locomotion moves under the robot's name, so the four other columns fit */
 @media (max-width: 560px) {
   .ov-totals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ov-table {
+    font-size: 0.85rem;
+  }
+
+  .ov-table th,
+  .ov-table td {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .ov-table .ov-loc {
+    display: none;
+  }
+
+  .ov-inline {
+    display: block;
+    margin-top: 0.1rem;
+    font-size: 0.78rem;
+    color: var(--muted);
   }
 }
 

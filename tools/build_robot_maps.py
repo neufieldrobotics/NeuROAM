@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Each robot's own point cloud map for the Overview table, the maps that sit beside the robots in the paper's Fig. 1.
 
-Writes static/images/robots/maps/<slug>.webp (the table) and <slug>_large.webp (the larger view opened on click).
+Writes static/images/robots/maps/<slug>.webp (the panel beside the table) and <slug>_large.webp (the larger view
+opened on click).
 
 Source: paper_scripts/Teaser_fig/<slug>.png, the author's screenshots behind Fig. 1 (5093 x 2856). Every pixel there
 is either empty or the robot's colour at one alpha, so each map is a mask. It is cropped to its content as
@@ -23,7 +24,7 @@ from build_trajectories import COLOR
 
 Image.MAX_IMAGE_PIXELS = None
 SLUG = {0: "spot", 1: "scout", 2: "hunter", 3: "go2w", 4: "go2"}
-SIZES = {"": (360, 80), "_large": (1600, 70)}   # file suffix -> longest side (px), WebP quality
+SIZES = {"": (960, 76), "_large": (1600, 70)}   # file suffix -> longest side (px), WebP quality
 ALPHA = 230                                     # every point, before scaling down
 OUT = Path(__file__).resolve().parent.parent / "static" / "images" / "robots" / "maps"
 
