@@ -135,10 +135,10 @@ def save_webp(src: Path, dst: Path, max_w: int = 1600, quality: int = 82):
 
 
 def build_images():
-    """The payload renders beside the 3D model."""
+    """The payload renders beside the 3D model, at full size (they open larger on click)."""
     OUT_IMG.mkdir(parents=True, exist_ok=True)
     for name in ("hw_payload.png", "hw_layers.png"):
-        save_webp(OVERLEAF / "figures" / name, OUT_IMG / (Path(name).stem + ".webp"), max_w=1200, quality=85)
+        save_webp(OVERLEAF / "figures" / name, OUT_IMG / (Path(name).stem + ".webp"), max_w=1400, quality=85)
 
 
 def write_json(name: str, obj):

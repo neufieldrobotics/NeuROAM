@@ -82,6 +82,56 @@ function cssColor(name) {
 const GT_COLOR = cssColor("--gt") || "#a3a3a3";
 const TRAIL_GAP_S = 60;
 
+// Playback views. "near" frames ISEC and EXP (every place but the outdoor campus), "campus" frames everything. A pane
+// follows the playback: it shows the campus while a robot is outdoors or will be within VIEW_LOOKAHEAD_S, so the
+// view is already wide when the robot steps out.
+const OUTDOOR_PLACE = "Outdoor campus";
+const VIEW_LOOKAHEAD_S = 60;
+const VIEW_MOVE_MS = 1200;
+let playbackView = "near";
+
+// Per payload, the [start, end] of its sequences on the outdoor campus (outdoor = true) or anywhere else (false).
+function placeSpans(sequences, outdoor) {
+  const spans = {};
+  for (const [pid, p] of Object.entries(sequences.payloads)) {
+    spans[pid] = p.sequences.filter((s) => (s.place === OUTDOOR_PLACE) === outdoor).map((s) => [s.start, s.end]);
+  }
+  return spans;
+}
+
+const inSpans = (spans, t) => spans.some(([a, b]) => t >= a && t <= b);
+
+// A pane's two view buttons. The pane follows the playback until someone pans or zooms it; a button shows its view
+// and makes the pane follow again.
+function viewButtons(host, go) {
+  const buttons = host ? host.querySelectorAll("[data-view]") : [];
+  const state = { follow: true, view: null };
+  const mark = (v) => buttons.forEach((b) => b.classList.toggle("is-active", b.dataset.view === v));
+  const show = (v, animate) => {
+    state.view = v;
+    mark(v);
+    go(v, animate);
+  };
+  buttons.forEach((b) =>
+    b.addEventListener("click", () => {
+      state.follow = true;
+      show(b.dataset.view, true);
+    })
+  );
+  window.addEventListener("neuroam-view", (e) => {
+    if (state.follow && e.detail !== state.view) show(e.detail, true);
+  });
+  return {
+    state,
+    show,
+    manual() {
+      state.follow = false;
+      state.view = null;
+      mark(null);
+    },
+  };
+}
+
 async function loadJSON(path) {
   const res = await fetch(path);
   if (!res.ok) throw new Error(`Failed to load ${path}`);
@@ -130,23 +180,6 @@ function fmtClock(t) {
   );
 }
 
-function initTheme() {
-  const root = document.documentElement;
-  const btn = document.getElementById("themeToggle");
-  const saved = localStorage.getItem("neuroam-theme");
-  const preferDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const theme = saved || (preferDark ? "dark" : "light");
-  root.setAttribute("data-theme", theme);
-  btn.textContent = theme === "dark" ? "Light" : "Dark";
-  btn.addEventListener("click", () => {
-    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    root.setAttribute("data-theme", next);
-    localStorage.setItem("neuroam-theme", next);
-    btn.textContent = next === "dark" ? "Light" : "Dark";
-    window.dispatchEvent(new CustomEvent("neuroam-theme", { detail: next }));
-  });
-}
-
 // Overview: dataset totals and one card per robot. A card opens the platform table with its row highlighted and the
 // robot's map from Fig. 1 beside it.
 const LOCOMOTION = { 0: "Legged", 1: "Wheeled", 2: "Wheeled", 3: "Wheel-legged", 4: "Legged" };
@@ -167,12 +200,12 @@ function renderOverview(platforms) {
     const T = platforms.totals;
     totalsHost.innerHTML = [
       [T.sequences, "sequences"],
-      [`${T.hours} h`, "duration"],
-      [`${T.km} km`, "distance"],
-      [T.floors, "floors"],
+      [T.hours, "hours of recordings"],
+      [T.km, "km traveled"],
+      [T.floors, "floors visited"],
       [T.elevators, "elevator rides"],
     ]
-      .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`)
+      .map(([v, l]) => `<div><b>${v}</b> ${l}</div>`)
       .join("");
   }
   const host = document.getElementById("overviewBody");
@@ -286,6 +319,24 @@ function renderOverview(platforms) {
     });
     document.getElementById("mapClose")?.addEventListener("click", () => dialog.close());
   }
+}
+
+// Payload figures: click to see them larger, in the dialog the robot maps use.
+function initZoomImages() {
+  const dialog = document.getElementById("mapDialog");
+  if (!dialog?.showModal) return;
+  const dImg = dialog.querySelector("img");
+  const dCaption = dialog.querySelector(".clip-caption");
+  document.querySelectorAll(".zoom-img").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const img = btn.querySelector("img");
+      dImg.src = img.currentSrc || img.src;
+      dImg.alt = img.alt;
+      dImg.style.aspectRatio = `${img.naturalWidth || img.width} / ${img.naturalHeight || img.height}`;
+      dCaption.textContent = btn.dataset.caption;
+      dialog.showModal();
+    });
+  });
 }
 
 function interpolatePose(points, t) {
@@ -527,7 +578,7 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
     const g = base.getContext("2d");
     g.scale(dpr, dpr);
     const c = css();
-    g.font = `11px ${c.font}`;
+    g.font = `11.7px ${c.font}`;
     // quarter-hour grid
     const q = 900;
     for (let t = Math.ceil(tStart / q) * q; t <= tEnd; t += q) {
@@ -543,6 +594,8 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
       g.fillText(fmtClock(t).slice(0, 5), x, 14);
     }
     g.textAlign = "left";
+    g.fillStyle = c.muted;
+    g.fillText("Click or drag to set the time", 10, 14);
     for (let p = 0; p < 5; p++) {
       const y = AXIS_H + p * ROW_H;
       const color = COLORS[p];
@@ -559,7 +612,7 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
           g.rect(x0, y + 5, w, 16);
           g.clip();
           g.fillStyle = c.ink2;
-          g.font = `10px ${c.font}`;
+          g.font = `10.6px ${c.font}`;
           g.fillText(sq.place, x0 + 4, y + 16.5);
           g.restore();
         }
@@ -593,10 +646,10 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
       const payload = traj.payloads[String(p)];
       const pose = livePose(payload.points, t);
       ctx.fillStyle = COLORS[p];
-      ctx.font = `600 12.5px ${c.font}`;
+      ctx.font = `600 13.3px ${c.font}`;
       ctx.fillText(`P${p} (${payload.robot})`, 10, y + 13);
       ctx.fillStyle = c.muted;
-      ctx.font = `11.5px ${c.font}`;
+      ctx.font = `12.2px ${c.font}`;
       const where = placeAt(sequences.payloads[String(p)].sequences, t);
       ctx.fillText(pose ? where : "not recording", 10, y + 28);
     }
@@ -632,10 +685,6 @@ function initTimeline(traj, sequences, comm, tStart, tEnd, seek) {
     base = null;
     draw();
   }).observe(host);
-  window.addEventListener("neuroam-theme", () => {
-    base = null;
-    draw();
-  });
   // the canvas text only uses the web font once it has loaded
   document.fonts.ready.then(() => {
     base = null;
@@ -668,11 +717,25 @@ function initPlayback(traj, sequences, comm) {
     for (const coord of campus) campusBounds.extend(coord);
   }
 
-  function frameCampus() {
-    if (!campusBounds.isEmpty()) {
-      map.fitBounds(campusBounds, { padding: 42, duration: 0, maxZoom: 17 });
-    }
+  const outdoorSpans = Object.values(placeSpans(sequences, true));
+  const indoorSpans = placeSpans(sequences, false);
+  const nearBounds = new maplibregl.LngLatBounds();
+  for (const [pid, payload] of Object.entries(traj.payloads)) {
+    for (const p of payload.points) if (inSpans(indoorSpans[pid] || [], p[0])) nearBounds.extend([p[2], p[1]]);
   }
+  const frames = { near: nearBounds, campus: campusBounds };
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const view2d = viewButtons(document.getElementById("mapViews"), (v, animate) => {
+    if (!frames[v].isEmpty()) {
+      map.fitBounds(frames[v], { padding: 42, duration: animate && !reduceMotion ? VIEW_MOVE_MS : 0, maxZoom: 18 });
+    }
+  });
+  // any drag, scroll or zoom button press by the visitor stops the pane following the playback
+  const handOver = () => view2d.manual();
+  for (const ev of ["wheel", "pointerdown", "touchstart"]) {
+    map.getCanvasContainer().addEventListener(ev, handOver, { passive: true });
+  }
+  map.getContainer().querySelector(".maplibregl-ctrl-group")?.addEventListener("click", handOver);
 
   const markers = {};
   for (const [pid, payload] of Object.entries(traj.payloads)) {
@@ -689,7 +752,6 @@ function initPlayback(traj, sequences, comm) {
 
   function ensureLayers() {
     if (campus && !map.getSource("campus")) {
-      const dark = document.documentElement.getAttribute("data-theme") === "dark";
       map.addSource("campus", {
         type: "geojson",
         data: { type: "Feature", geometry: { type: "LineString", coordinates: campus } },
@@ -699,7 +761,7 @@ function initPlayback(traj, sequences, comm) {
         type: "line",
         source: "campus",
         paint: {
-          "line-color": dark ? "#9a9a9a" : "#6b6b6b",
+          "line-color": "#6b6b6b",
           "line-width": 1,
           "line-dasharray": [4, 3],
         },
@@ -785,6 +847,13 @@ function initPlayback(traj, sequences, comm) {
         });
       }
     }
+    const view = outdoorSpans.some((spans) => spans.some(([a, b]) => b >= tNow && a <= tNow + VIEW_LOOKAHEAD_S))
+      ? "campus"
+      : "near";
+    if (view !== playbackView) {
+      playbackView = view;
+      window.dispatchEvent(new CustomEvent("neuroam-view", { detail: view }));
+    }
     drawLinkGraph(comm, tNow);
     timeline.draw(tNow);
     window.dispatchEvent(new CustomEvent("neuroam-time", { detail: tNow }));
@@ -794,10 +863,9 @@ function initPlayback(traj, sequences, comm) {
 
   map.on("load", () => {
     update(tStart);
-    frameCampus();
+    view2d.show(playbackView, false);
   });
   new ResizeObserver(() => map.resize()).observe(document.getElementById("map"));
-  document.getElementById("mapReset")?.addEventListener("click", () => frameCampus());
   document.getElementById("timeSlider").addEventListener("input", (e) => {
     const u = Number(e.target.value) / 1000;
     update(tStart + u * (tEnd - tStart));
@@ -826,12 +894,6 @@ function initPlayback(traj, sequences, comm) {
     }
   });
 
-  window.addEventListener("neuroam-theme", () => {
-    const style = getComputedStyle(document.documentElement).getPropertyValue("--map-style").trim();
-    map.setStyle(style);
-    map.once("style.load", () => update(t));
-  });
-
   return { tStart, tEnd };
 }
 
@@ -852,13 +914,8 @@ function initCAD() {
   renderer.domElement.style.height = "100%";
   renderer.domElement.style.display = "block";
 
-  const syncBg = () => {
-    const c = new THREE.Color(cssColor("--panel-2"));
-    scene.background = c;
-    renderer.setClearColor(c, 1);
-  };
-  syncBg();
-  window.addEventListener("neuroam-theme", syncBg);
+  scene.background = new THREE.Color(cssColor("--panel-2"));
+  renderer.setClearColor(scene.background, 1);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -916,12 +973,7 @@ function initCAD() {
   const leaders = new THREE.LineSegments(new THREE.BufferGeometry(), leaderMat);
   leaders.visible = false;
   scene.add(leaders);
-  const syncLeaders = () => {
-    const dark = document.documentElement.getAttribute("data-theme") === "dark";
-    leaderMat.color.set(dark ? 0xa3a39b : 0x6f6f69);
-  };
-  syncLeaders();
-  window.addEventListener("neuroam-theme", syncLeaders);
+  leaderMat.color.set(0x6f6f6f);
 
   function applyExplode(t) {
     layout.box.makeEmpty();
@@ -1177,17 +1229,8 @@ async function initCloud(traj3d) {
   if (!host) return;
 
   const scene = new THREE.Scene();
-  // Trajectory halo: white in the light theme, the background color in the dark one.
-  const haloMats = [];
-  const haloColor = () => (document.documentElement.getAttribute("data-theme") === "dark" ? cssColor("--surface") : "#ffffff");
-  const syncBg = () => {
-    scene.background = new THREE.Color(cssColor("--surface"));
-    for (const m of haloMats) m.color.set(haloColor());
-    dirty = true;
-  };
+  scene.background = new THREE.Color(cssColor("--surface"));
   let dirty = true;
-  syncBg();
-  window.addEventListener("neuroam-theme", syncBg);
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 4000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -1292,7 +1335,6 @@ async function initCloud(traj3d) {
       });
       mat.resolution.set(Math.max(host.clientWidth, 1), Math.max(host.clientHeight, 1));
       lineMats.push(mat);
-      if (order === 1) haloMats.push(mat);
       const line = new Line2(geo, mat);
       line.computeLineDistances();
       line.renderOrder = order;
@@ -1315,7 +1357,7 @@ async function initCloud(traj3d) {
       const color = COLORS[pid];
       for (const flat of runs) {
         if (flat.length < 6) continue;
-        stroke(flat, haloColor(), 5, 0.85, 1, false);
+        stroke(flat, "#ffffff", 5, 0.85, 1, false);
         stroke(flat, color, 2.4, 1, 2, false);
         stroke(flat, color, 1.6, 0.3, 3, true);
       }
@@ -1424,22 +1466,16 @@ function mapNorth(traj) {
   return [v[0] / len, v[1] / len];
 }
 
-function initMap3D(traj3d, groundPlane, north = [0, 1]) {
+function initMap3D(traj3d, sequences, groundPlane, north = [0, 1]) {
   const host = document.getElementById("map3d");
   if (!host) return;
   // Map frame is Z-up and three.js Y-up: (x, y, z) -> (x, z, -y). Heights are leveled and exaggerated 1.5x.
   const [ga, gb] = groundPlane || [0, 0];
   const Z_EXAG = 1.5;
   const scene = new THREE.Scene();
-  const syncBg = () => {
-    scene.background = new THREE.Color(cssColor("--viewer"));
-  };
-  syncBg();
-  window.addEventListener("neuroam-theme", syncBg);
+  scene.background = new THREE.Color(cssColor("--viewer"));
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 8000);
-  const home = new THREE.Vector3(80, 70, 90);
-  camera.position.copy(home);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.appendChild(renderer.domElement);
@@ -1468,28 +1504,59 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
   for (const payload of Object.values(traj3d.payloads)) {
     for (const p of payload.points) reach = Math.max(reach, Math.hypot(...toScene(p)));
   }
-  // Home view from the south, looking north like the 2D map; narrow panes move the camera back.
-  let moved = false;
-  function setHome() {
-    const k = Math.max(1, 1.3 / Math.max(camera.aspect, 0.3));
-    const back = reach * 1.35 * k;
-    home.set(-north[0] * back, reach * 0.62 * k, north[1] * back);
+  // The near view's center and reach: every pose recorded away from the outdoor campus.
+  const indoorSpans = placeSpans(sequences, false);
+  const nearLo = [Infinity, Infinity];
+  const nearHi = [-Infinity, -Infinity];
+  for (const [pid, payload] of Object.entries(traj3d.payloads)) {
+    for (const p of payload.points) {
+      if (!inSpans(indoorSpans[pid] || [], p[0])) continue;
+      const [x, , z] = toScene(p);
+      nearLo[0] = Math.min(nearLo[0], x);
+      nearLo[1] = Math.min(nearLo[1], z);
+      nearHi[0] = Math.max(nearHi[0], x);
+      nearHi[1] = Math.max(nearHi[1], z);
+    }
   }
-  setHome();
-  camera.position.copy(home);
+  const nearCenter = new THREE.Vector3((nearLo[0] + nearHi[0]) / 2, 0, (nearLo[1] + nearHi[1]) / 2);
+  if (!Number.isFinite(nearCenter.x)) nearCenter.set(0, 0, 0);
+  let nearReach = 20;
+  for (const [pid, payload] of Object.entries(traj3d.payloads)) {
+    for (const p of payload.points) {
+      if (inSpans(indoorSpans[pid] || [], p[0])) {
+        const [x, y, z] = toScene(p);
+        nearReach = Math.max(nearReach, Math.hypot(x - nearCenter.x, y, z - nearCenter.z));
+      }
+    }
+  }
+
+  // Each view looks from the south, north up like the 2D map; narrow panes move the camera back.
+  function viewPose(v) {
+    const k = Math.max(1, 1.3 / Math.max(camera.aspect, 0.3));
+    const [c, r] = v === "near" ? [nearCenter, nearReach * 1.2] : [new THREE.Vector3(), reach];
+    const back = r * 1.35 * k;
+    return { target: c.clone(), pos: c.clone().add(new THREE.Vector3(-north[0] * back, r * 0.62 * k, north[1] * back)) };
+  }
   camera.near = Math.max(0.5, reach / 500);
   camera.far = reach * 8;
   camera.updateProjectionMatrix();
-  controls.target.set(0, 0, 0);
-  controls.update();
-  controls.addEventListener("start", () => (moved = true));
-
-  function resetView() {
-    camera.position.copy(home);
-    controls.target.set(0, 0, 0);
-    controls.update();
-  }
-  document.getElementById("map3dReset")?.addEventListener("click", resetView);
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let move = null; // camera move in progress: { p0, p1, q0, q1, t0 }
+  const view3d = viewButtons(document.getElementById("map3dViews"), (v, animate) => {
+    const to = viewPose(v);
+    if (animate && !reduceMotion) {
+      move = { p0: camera.position.clone(), p1: to.pos, q0: controls.target.clone(), q1: to.target, t0: performance.now() };
+    } else {
+      move = null;
+      camera.position.copy(to.pos);
+      controls.target.copy(to.target);
+      controls.update();
+    }
+  });
+  controls.addEventListener("start", () => {
+    move = null;
+    view3d.manual();
+  });
 
   const lineMaterials = [];
   function makeStroke(flat, color, width, opacity) {
@@ -1565,17 +1632,24 @@ function initMap3D(traj3d, groundPlane, north = [0, 1]) {
     const h = Math.max(host.clientHeight, 1);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    setHome();
-    if (!moved) resetView();
+    if (view3d.state.follow && view3d.state.view && !move) view3d.show(view3d.state.view, false);
     renderer.setSize(w, h, false);
     for (const mat of lineMaterials) mat.resolution.set(w, h);
   }
+  view3d.show(playbackView, false);
   resize();
   window.addEventListener("resize", resize);
   new ResizeObserver(resize).observe(host);
 
-  (function loop() {
+  (function loop(now = performance.now()) {
     requestAnimationFrame(loop);
+    if (move) {
+      const u = Math.min((now - move.t0) / VIEW_MOVE_MS, 1);
+      const e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+      camera.position.lerpVectors(move.p0, move.p1, e);
+      controls.target.lerpVectors(move.q0, move.q1, e);
+      if (u >= 1) move = null;
+    }
     controls.update();
     renderer.render(scene, camera);
   })();
@@ -1703,8 +1777,7 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
   const toScene = (x, y, z) => [x - cx, (z - ga * x - gb * y) * Z_EXAG, -(y - cy)];
 
   const scene = new THREE.Scene();
-  const syncBg = () => (scene.background = new THREE.Color(cssColor("--viewer")));
-  syncBg();
+  scene.background = new THREE.Color(cssColor("--viewer"));
   const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 8000);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -1991,12 +2064,6 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
     renderer.domElement.style.cursor = nearest(e) >= 0 ? "pointer" : "";
   });
 
-  window.addEventListener("neuroam-theme", () => {
-    syncBg();
-    colorDots();
-    requestRender();
-  });
-
   function resize() {
     const w = Math.max(host.clientWidth, 1);
     const h = Math.max(host.clientHeight, 1);
@@ -2035,7 +2102,6 @@ function initRevisits(data, traj3d, groundPlane, north = [0, 1]) {
 }
 
 async function main() {
-  initTheme();
   const [platforms, traj3d, sequences, comm, sceneClips, hardClips, cloudMeta, revisits] = await Promise.all([
     loadJSON("static/data/platforms.json"),
     loadJSON("static/data/trajectories.json?v=2"),
@@ -2052,10 +2118,11 @@ async function main() {
   const steps = [
     ["overview", () => renderOverview(platforms)],
     ["playback", () => initPlayback(traj, sequences, comm)],
-    ["map3d", () => initMap3D(traj3d, cloudMeta.ground_plane, north)],
+    ["map3d", () => initMap3D(traj3d, sequences, cloudMeta.ground_plane, north)],
     ["cloud", () => initCloud(traj3d)],
     ["revisits", () => initRevisits(revisits, traj3d, cloudMeta.ground_plane, north)],
     ["cad", () => initCAD()],
+    ["figures", () => initZoomImages()],
     ["scenes", () => initScenes(sceneClips, hardClips)],
   ];
   const failures = [];

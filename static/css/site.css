@@ -1,23 +1,37 @@
 @font-face {
-  font-family: "IBM Plex Sans";
+  font-family: "Source Sans 3";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("../fonts/IBMPlexSans-Regular.woff2") format("woff2");
+  src: url("../fonts/SourceSans3-400.woff2") format("woff2");
 }
 @font-face {
-  font-family: "IBM Plex Sans";
+  font-family: "Source Sans 3";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/SourceSans3-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Sans 3";
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("../fonts/IBMPlexSans-Medium.woff2") format("woff2");
+  src: url("../fonts/SourceSans3-500.woff2") format("woff2");
 }
 @font-face {
-  font-family: "IBM Plex Sans";
+  font-family: "Source Sans 3";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("../fonts/IBMPlexSans-SemiBold.woff2") format("woff2");
+  src: url("../fonts/SourceSans3-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/SourceSerif4-600.woff2") format("woff2");
 }
 
 :root {
@@ -40,25 +54,10 @@
   --p3: #eda100;
   --p4: #4a3aa7;
   --map-style: https://basemaps.cartocdn.com/gl/positron-gl-style/style.json;
-  --font: "IBM Plex Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font: "Source Sans 3", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-head: "Source Serif 4", Georgia, "Times New Roman", serif;
   --max: 1120px;
   --radius: 4px;
-}
-
-html[data-theme="dark"] {
-  --ink: #f2f2f2;
-  --ink2: #b3b3b3;
-  --muted: #858585;
-  --rule: #2e2e2e;
-  --surface: #111111;
-  --panel: #1a1a1a;
-  --panel-2: #222222;
-  --viewer: #1a1a1a;
-  --brand: #e0475e;
-  --brand-ink: #ffffff;
-  --hover: #f06a7e;
-  --shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
-  --map-style: https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json;
 }
 
 *,
@@ -69,6 +68,8 @@ html[data-theme="dark"] {
 
 html {
   scroll-behavior: smooth;
+  /* Source Sans 3 has a small x-height: scale every font to the x-height of a typical UI sans */
+  font-size-adjust: 0.516;
 }
 
 body {
@@ -120,8 +121,9 @@ a:hover {
 }
 
 .brand {
+  font-family: var(--font-head);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   font-size: 1.05rem;
   text-decoration: none;
 }
@@ -141,17 +143,6 @@ a:hover {
 
 .nav a:hover {
   color: var(--ink);
-}
-
-.theme-toggle {
-  border: 1px solid var(--rule);
-  background: var(--panel);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 0.3rem 0.65rem;
-  border-radius: var(--radius);
-  cursor: pointer;
 }
 
 .cta-row {
@@ -217,8 +208,9 @@ section {
 
 .section-head h2 {
   margin: 0;
+  font-family: var(--font-head);
   font-size: 1.45rem;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
   font-weight: 600;
 }
 
@@ -281,7 +273,7 @@ tr:last-child td {
   border-radius: var(--radius);
   padding: 0.35rem 1.7rem 0.35rem 0.6rem;
   cursor: pointer;
-  /* a small chevron drawn with two gradients, so it follows the theme */
+  /* a small chevron drawn with two gradients */
   background:
     linear-gradient(45deg, transparent 50%, var(--ink2) 50%) calc(100% - 0.85rem) 55% / 0.3rem 0.3rem no-repeat,
     linear-gradient(135deg, var(--ink2) 50%, transparent 50%) calc(100% - 0.55rem) 55% / 0.3rem 0.3rem no-repeat,
@@ -597,9 +589,27 @@ tr:last-child td {
   gap: 0.6rem;
 }
 
-.cad-side img {
+/* Payload figures: click to open them larger */
+.zoom-img {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0 0 0.75rem;
+  padding: 0;
   border: 1px solid var(--rule);
-  margin-bottom: 0.75rem;
+  background: #ffffff;
+  cursor: zoom-in;
+  transition: border-color 0.15s ease;
+}
+
+.zoom-img:hover {
+  border-color: var(--muted);
+}
+
+.zoom-img img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .legend {
@@ -665,9 +675,10 @@ tr:last-child td {
 
 .subhead {
   margin: 1.75rem 0 0.65rem;
+  font-family: var(--font-head);
   font-size: 1.05rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
 .player-shell {
@@ -779,22 +790,13 @@ tr:last-child td {
   mask-image: linear-gradient(to bottom, #000 45%, transparent 98%);
 }
 
-.paper-head-bg .bg-dark,
-html[data-theme="dark"] .paper-head-bg .bg-light {
-  display: none;
-}
-
-html[data-theme="dark"] .paper-head-bg .bg-dark {
-  display: block;
-  opacity: 0.38;
-}
-
 .paper-head .paper-title {
   max-width: 54rem;
   margin: 0 auto;
+  font-family: var(--font-head);
   font-size: clamp(1.7rem, 3.4vw, 2.55rem);
   line-height: 1.2;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   font-weight: 600;
   color: var(--ink);
   text-wrap: balance;
@@ -943,14 +945,43 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   letter-spacing: 0.02em;
 }
 
-.map-pane-label button {
+/* the two view buttons of a playback pane */
+.view-btns {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.view-btns button {
   font: inherit;
   font-size: 0.75rem;
-  color: var(--ink);
+  letter-spacing: 0;
+  color: var(--ink2);
   background: var(--panel);
-  border: 1px solid var(--rule);
-  padding: 0.15rem 0.5rem;
+  border: 0;
+  padding: 0.18rem 0.55rem;
   cursor: pointer;
+}
+
+.view-btns button + button {
+  border-left: 1px solid var(--rule);
+}
+
+.view-btns button:hover {
+  color: var(--ink);
+  background: var(--panel-2);
+}
+
+.view-btns button.is-active {
+  color: var(--brand);
+  background: var(--panel-2);
+  box-shadow: inset 0 -2px 0 var(--brand);
+}
+
+.view-btns button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 
 #map,
@@ -1205,8 +1236,58 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   touch-action: none;
 }
 
-#playback .caption {
+/* Key under the timeline */
+.pb-key {
   grid-area: note;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin-top: 0.7rem;
+  font-size: 0.82rem;
+  color: var(--ink2);
+}
+
+.pb-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pb-key i {
+  display: inline-block;
+  flex: none;
+}
+
+/* the five robot colors side by side */
+.pb-key .k-line {
+  width: 1.4rem;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.pb-key .k-gt {
+  background: var(--gt);
+}
+
+.pb-key .k-trail,
+.pb-key .k-bar {
+  background: linear-gradient(to right, var(--p0) 20%, var(--p1) 20% 40%, var(--p2) 40% 60%, var(--p3) 60% 80%, var(--p4) 80%);
+}
+
+.pb-key .k-bar {
+  width: 1.4rem;
+  height: 0.7rem;
+  opacity: 0.24;
+}
+
+.pb-key .k-elev {
+  opacity: 0.6;
+}
+
+.pb-key .k-ramp {
+  width: 2.4rem;
+  height: 5px;
+  background: linear-gradient(to right, rgba(26, 26, 26, 0.28), rgba(26, 26, 26, 0.92));
 }
 
 @media (max-width: 960px) {
@@ -1273,20 +1354,15 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
 
 .ov-totals div {
   border-top: 2px solid var(--ink);
-  padding-top: 0.55rem;
+  padding-top: 0.6rem;
+  font-size: 1.1rem;
+  color: var(--ink2);
 }
 
 .ov-totals b {
-  display: block;
-  font-size: 1.6rem;
+  color: var(--ink);
   font-weight: 600;
-  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-}
-
-.ov-totals span {
-  color: var(--muted);
-  font-size: 0.85rem;
 }
 
 .ov-cards {
@@ -1308,7 +1384,7 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   align-items: flex-end;
   justify-content: center;
   padding: 0.9rem 0.75rem 0.65rem;
-  /* light in both themes: the cut-outs are partly transparent and only look right on a light ground */
+  /* the cut-outs are partly transparent and only look right on a light ground */
   background: color-mix(in srgb, var(--accent) 11%, #ffffff);
   border-bottom: 2px solid var(--accent);
 }
@@ -1460,7 +1536,7 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
   display: none;
 }
 
-/* the map: on white in both themes, like the robot photos; the maps are stacked and cross-fade */
+/* the map: on white, like the robot photos; the maps are stacked and cross-fade */
 .ov-mapview {
   position: relative;
   display: block;
@@ -1598,7 +1674,8 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
 }
 
 /* expand icon in the corner of a clip on hover: the clip opens larger on click */
-.scene-tile::after {
+.scene-tile::after,
+.zoom-img::after {
   content: "";
   position: absolute;
   top: 0.5rem;
@@ -1612,11 +1689,14 @@ html[data-theme="dark"] .paper-head-bg .bg-dark {
 }
 
 .scene-tile:hover::after,
-.scene-tile:focus-visible::after {
+.scene-tile:focus-visible::after,
+.zoom-img:hover::after,
+.zoom-img:focus-visible::after {
   opacity: 1;
 }
 
-.scene-tile:focus-visible {
+.scene-tile:focus-visible,
+.zoom-img:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }

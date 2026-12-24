@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,7 +15,7 @@
   <meta name="twitter:image" content="https://neufieldrobotics.github.io/NeuROAM/static/images/preview.jpg">
   <link rel="icon" href="static/images/favicon.ico">
   <link rel="stylesheet" href="static/vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="static/css/site.css?v=20261224d">
+  <link rel="stylesheet" href="static/css/site.css?v=20261224f">
 </head>
 <body>
   <header class="site-header">
@@ -29,7 +29,6 @@
         <a href="#payload">Payload</a>
         <a href="#scenes">Scenes</a>
         <a href="#data">Data</a>
-        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle color theme">Dark</button>
       </nav>
     </div>
   </header>
@@ -37,8 +36,7 @@
   <main id="top">
     <section class="paper-head" id="hero">
       <div class="paper-head-bg" aria-hidden="true">
-        <img class="bg-light" src="static/images/head_cloud.webp?v=4" alt="" width="2000" height="640" decoding="async" loading="lazy">
-        <img class="bg-dark" src="static/images/head_cloud_dark.webp?v=4" alt="" width="2000" height="640" decoding="async" loading="lazy">
+        <img src="static/images/head_cloud.webp?v=4" alt="" width="2000" height="640" decoding="async" loading="lazy">
       </div>
       <div class="wrap">
         <h1 class="paper-title"><span class="paper-name">NeuROAM</span>: A Dataset for Large-Scale, Heterogeneous, Multi-Robot SLAM with Real Communication Measurements</h1>
@@ -93,7 +91,7 @@
         <p class="section-text">All five robots carry the same payload with a stereo camera (20&nbsp;Hz), a LiDAR (10&nbsp;Hz), an IMU (200&nbsp;Hz), a GNSS receiver (1&nbsp;Hz) and a mesh radio (0.2&nbsp;Hz).</p>
         <div id="overviewBody"></div>
       </div>
-      <dialog class="clip-dialog map-dialog" id="mapDialog" aria-label="Robot map">
+      <dialog class="clip-dialog map-dialog" id="mapDialog" aria-label="Enlarged figure">
         <img alt="">
         <div class="clip-foot">
           <p class="clip-caption"></p>
@@ -127,14 +125,14 @@
             <div class="map-pane">
               <div class="map-pane-label">
                 <span>2D map</span>
-                <button type="button" id="mapReset">Reset</button>
+                <span class="view-btns" id="mapViews" role="group" aria-label="2D map view"><button type="button" data-view="near">ISEC &amp; EXP</button><button type="button" data-view="campus">Campus</button></span>
               </div>
               <div id="map" role="img" aria-label="Campus map with robot trajectories"></div>
             </div>
             <div class="map-pane">
               <div class="map-pane-label">
                 <span>3D view (height ×1.5)</span>
-                <button type="button" id="map3dReset">Reset</button>
+                <span class="view-btns" id="map3dViews" role="group" aria-label="3D view"><button type="button" data-view="near">ISEC &amp; EXP</button><button type="button" data-view="campus">Campus</button></span>
               </div>
               <div id="map3d" aria-label="3D trajectory height map"></div>
             </div>
@@ -142,7 +140,13 @@
 
           <div class="link-graph-wrap" id="linkBands" aria-label="Inter-robot radio topology"></div>
           <div id="timeline" aria-label="Recording and radio timeline; click to move the clock"></div>
-          <p class="caption">Gray lines are the full ground truth, and the colored trails follow the clock. Click or drag on the timeline to move the clock. The gray strip under each sequence shows how many robots were in radio range.</p>
+          <div class="pb-key">
+            <span><i class="k-line k-gt"></i>Ground truth</span>
+            <span><i class="k-line k-trail"></i>Path so far</span>
+            <span><i class="k-bar"></i>Sequence</span>
+            <span><i class="k-bar k-elev"></i>Elevator ride</span>
+            <span><i class="k-ramp"></i>Radio peers in range (robots and base station), 1 to 5</span>
+          </div>
         </div>
       </div>
     </section>
@@ -216,8 +220,8 @@
         <div class="payload-grid">
           <div id="cad" aria-label="Interactive 3D payload model"></div>
           <div class="cad-side">
-            <img src="static/images/hw_payload.webp" alt="Rendered payload exterior">
-            <img src="static/images/hw_layers.webp" alt="Internal payload levels">
+            <button type="button" class="zoom-img" data-caption="Payload exterior, CAD render"><img src="static/images/hw_payload.webp" alt="Rendered payload exterior" width="679" height="480"></button>
+            <button type="button" class="zoom-img" data-caption="Internal levels of the payload"><img src="static/images/hw_layers.webp" alt="Internal payload levels" width="1313" height="343"></button>
           </div>
         </div>
         <div class="legend" id="cadLegend"></div>
@@ -275,6 +279,6 @@ benchmark/                        benchmark trajectories and Docker files</pre>
     }
   }
   </script>
-  <script type="module" src="static/js/site.js?v=20261224d"></script>
+  <script type="module" src="static/js/site.js?v=20261224f"></script>
 </body>
 </html>

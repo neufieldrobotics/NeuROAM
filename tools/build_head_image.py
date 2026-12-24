@@ -4,11 +4,10 @@
 An oblique view of the campus point cloud (static/cloud/campus_xyz_u16.bin, from build_cloud.py), seen from the
 south-west, in soft grays shaded by height above the ground, with the five ground-truth paths
 (static/data/trajectories.json, every pose) drawn faintly over it in muted payload colors, so they do not compete with the
-title. Each image is drawn on its theme's page color (--surface in site.css), which keeps the file small; the page
+title. The image is drawn on the page color (--surface in site.css), which keeps the file small; the page
 fades it further with CSS.
 
-Writes static/images/head_cloud.webp (gray points for the light theme) and static/images/head_cloud_dark.webp
-(light points for the dark theme). Needs numpy and Pillow:
+Writes static/images/head_cloud.webp. Needs numpy and Pillow:
 
     python3 tools/build_head_image.py [--out DIR]
 """
@@ -39,7 +38,6 @@ PATH_WIDTH = 2                  # path width in output pixels
 THEMES = {
     # name: (page color, ground gray, roof gray) as 0..255, path alpha (0 leaves the paths out)
     "head_cloud": ((255, 255, 255), (198, 198, 198), (112, 112, 112), 130),
-    "head_cloud_dark": ((17, 17, 17), (92, 92, 92), (205, 205, 205), 130),
 }
 
 
