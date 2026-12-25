@@ -75,7 +75,7 @@
         </p>
         <p class="author-notes"><span><sup>∗</sup>Joint first authors</span><span><sup>†</sup>Equal contribution</span></p>
         <div class="link-row">
-          <span class="link-pill is-pending" title="The paper will be linked here once it is on arXiv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span>Paper</span><small>arXiv soon</small></span>
+          <a class="link-pill" href="https://arxiv.org/abs/2612.40204" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span>Paper</span></a>
           <a class="link-pill" href="https://huggingface.co/datasets/NEUFR/NeuROAM" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg><span>Dataset</span></a>
           <a class="link-pill" href="https://github.com/neufieldrobotics/NeuROAM" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg><span>Code</span></a>
         </div>
@@ -266,6 +266,32 @@ payloadN/                         one folder per robot, paper numbering
     kalibr/, kalibr_online/       camera and IMU
     refined/                      LiDAR and camera
 benchmark/                        benchmark trajectories and Docker files</pre>
+      </div>
+    </section>
+
+    <section id="citation">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Citation</h2>
+        </div>
+        <p class="section-text">If you use NeuROAM in your work, please cite <a href="https://arxiv.org/abs/2612.40204" target="_blank" rel="noopener">our paper</a>.</p>
+        <pre class="codeblock">@misc{gupta2026neuroam,
+  title         = {{NeuROAM}: A Dataset for Large-Scale, Heterogeneous, Multi-Robot {SLAM} with Real
+                   Communication Measurements},
+  author        = {Aniket Gupta and Zihao Dong and Ajinkya Bhandare and Andrew Snowdy and
+                   Carlos Anzola Castellanos and Abhinav Reddy Kowkuntla and Alenna Spiro
+                   and Bishoy Galoaa and Dennis Giaya and Jasen Levoy and Jonah Jaffe and
+                   Lillian Miles and Mia Yim and Nikolas R. Sanderson and Parth Mahajan and
+                   Raj Harshit Srirangam and Rohith Poola and Srijan Dokania and Tapan
+                   Shashikant Patil and Xiangyu Bai and Zhexin Xu and Sarah Ostadabbas and
+                   Huaizu Jiang and Michael Everett and Hanumant Singh and David M. Rosen
+                   and Alan Papalia},
+  year          = {2026},
+  eprint        = {2612.40204},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.40204}
+}</pre>
       </div>
     </section>
   </main>
